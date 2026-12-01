@@ -1,8 +1,30 @@
 import { supabase } from "./supabase";
+import { clearAuthCookie, writeAuthCookie } from "./sessionCookie";
 
 export interface AdminUser {
   id: string;
   email: string;
+}
+
+/**
+ * Mirrors the current Supabase session into the cookie read by the /admin server guard.
+ * Returns true only when a session exists and the cookie could be written.
+ */
+export async function syncAdminSessionCookie(): Promise<boolean> {
+  try {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    if (!session?.access_token) {
+      clearAuthCookie();
+      return false;
+    }
+
+    return writeAuthCookie(session.access_token, session.expires_in);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -41,12 +63,15 @@ export async function adminSignIn(
 
       if (count !== null && count > 0) {
         await supabase.auth.signOut();
+        clearAuthCookie();
         return {
           success: false,
           error: "Access denied. This account does not have admin privileges.",
         };
       }
     }
+
+    await syncAdminSessionCookie();
 
     return {
       success: true,
@@ -64,6 +89,7 @@ export async function adminSignIn(
  * Signs out admin
  */
 export async function adminSignOut(): Promise<void> {
+  clearAuthCookie();
   await supabase.auth.signOut();
 }
 
