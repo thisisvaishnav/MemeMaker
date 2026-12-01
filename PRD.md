@@ -518,4 +518,13 @@ ships with a pure-function test in `templateBoxes.ts` rather than a DOM test. Ke
 3. Make the smallest change; never renumber template ids, never remove the fallback path, never import the
    Supabase SDK eagerly.
 4. Run `npm test` and `npm run build`; if code files changed, run `graphify update .`.
-5. If you discover a new invariant or a stale claim in this document, update this file in the same change.
+5. **Update the docs in the same change — this is a gate, not a nicety.** `AGENTS.md` → *Docs Sync* holds
+   the full change → document map; in practice:
+   - `PRD.md`: the affected §3 journey, §4 `FR` row (append a new ID, never renumber), §5 route, §6 data or
+     storage key, §9.1 code-map row, §10 invariant/gap, §11 test map and counts, §12 roadmap.
+   - `README.md`: project tree, tech stack, UI surface, storage keys, commands.
+   - `DESIGN.md`: component tree, tokens, and the auth / export / guard descriptions.
+   - `.env.example` for a new environment variable; `AGENTS.md` for a new command, dependency or DNS change.
+   Edit only the sections your change invalidates. If you deliberately leave something stale, say which file
+   and why in your final message.
+6. Before finishing, re-read the sections you touched and confirm every statement still matches the code.

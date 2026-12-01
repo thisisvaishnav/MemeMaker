@@ -28,6 +28,10 @@ Built with Astro 7, React 19, Tailwind CSS v4, Clerk (user accounts) and Supabas
 Start with [`PRD.md`](./PRD.md) — it maps every module to its responsibility so you do not need to read
 all of `src/` to get oriented.
 
+> **Keep `PRD.md`, this README and `DESIGN.md` in sync with the code.** Adding, changing or removing a
+> feature means updating the matching PRD section (and the README/DESIGN claims it invalidates) in the same
+> PR — see *Docs Sync* in [`AGENTS.md`](./AGENTS.md) for the change → document map.
+
 Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
 
 There's nothing special about `src/components/`, but that's where Astro/React/Vue/Svelte/Preact components typically live.
