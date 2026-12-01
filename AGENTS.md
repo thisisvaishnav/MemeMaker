@@ -1,3 +1,9 @@
+## Start Here
+
+**Read [`PRD.md`](./PRD.md) before exploring the codebase.** It contains the product requirements, the
+file → responsibility lookup map (§9), the editor invariants (§10), and the quality gates (§11), so you
+do not need to read all of `src/` to get oriented.
+
 ## Development
 
 When starting the dev server, use background mode:
