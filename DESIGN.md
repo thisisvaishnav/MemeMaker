@@ -1,7 +1,7 @@
 ---
 version: 2.0.0
 name: MemeMaker Design System & Architecture Specification
-description: The complete design language, visual token system, UI component hierarchy, and canvas rendering architecture for MemeMaker — an ultra-fast, zero-friction meme creation platform built with Astro, React 19, Tailwind CSS v4, shadcn/ui, IndexedDB, and Supabase.
+description: The complete design language, visual token system, UI component hierarchy, and canvas rendering architecture for MemeMaker — an ultra-fast, zero-friction meme creation platform built with Astro 7, React 19, Tailwind CSS v4, IndexedDB, Clerk, and Supabase.
 
 colors:
   # Primary Brand & Accent
@@ -227,16 +227,16 @@ MemeMaker is an ultra-fast, browser-native meme creation platform engineered for
    │  • Classic Top/Bottom meme text + outline stroke       │
    │  • Freeform draggable text overlays (pointer capture)  │
    │  • Multi-font selection, color pickers, padding bars   │
-   │  • AI prompt/caption inspiration                       │
-   │  • Instant client PNG/JPEG/WebP export & Web Share API │
+   │  • AI banner only (no AI)                              │
+   │  • Instant PNG export & Web Share API                  │
    └───────────┬────────────────────────────────────────────┘
                │
                ▼
    ┌────────────────────────────────────────────────────────┐
    │               OPTIONAL CLOUD ECOSYSTEM                 │
-   │  • Supabase OAuth (Google) & Email/Password            │
+   │  • Clerk accounts (modal, /sign-in)                    │
    │  • Automatic user attribution for custom templates     │
-   │  • Avatar initial / image profile badge                │
+   │  • Clerk UserButton + sign-out                         │
    └────────────────────────────────────────────────────────┘
 ```
 
@@ -297,7 +297,7 @@ Applied as an ambient background layer behind the hero viewports:
 | :--- | :--- | :--- | :--- |
 | **Narrative & UI** | Inter | 400, 500, 600, 700 | Primary UI labels, body text, buttons, modals, navigation |
 | **Technical / Monospace** | JetBrains Mono | 400, 500 | Slogans ("MAKE MEMES, NOT MEETINGS."), badges, metadata |
-| **Meme Overlay** | Impact, Arial Black, Comic Sans MS, Montserrat, Pacifico, Anton | 400 – 900 | Dynamic canvas text rendering with configurable stroke outlines |
+| **Meme Overlay** | Impact, Plain Black (Slim), Arial Black, Anton, Bebas Neue, Montserrat, Oswald, Comic Sans, Times New Roman, JetBrains Mono | 600 – 900 | Canvas text rendering with a soft shadow (`ctx.shadowBlur`) instead of an outline stroke |
 
 ---
 
@@ -314,19 +314,19 @@ Applied as an ambient background layer behind the hero viewports:
  ┌───────────────────────┐    ┌──────────────────────┐    ┌───────────────────────┐
  │   Astro Page Shells   │    │  React 19 Islands    │    │ Client Storage / SDKs │
  │  • index.astro        │    │  • MemeMaker.tsx     │    │  • IndexedDB Store    │
- │  • templates.astro    │    │  • ShadcnDemo.tsx    │    │  • Supabase JS Client │
- │  • edit.astro         │    │  • ui/button, card   │    │  • Web Share / Canvas │
- │  • about/contact/...  │    │                      │    │  • templateCache.ts   │
+ │  • templates.astro    │    │  • AdminLogin.tsx    │    │  • Clerk + Supabase   │
+ │  • edit.astro         │    │  • AdminStudio.tsx   │    │  • Web Share / Canvas │
+ │  • about/contact/...  │    │  (no UI library)     │    │  • templateCache.ts   │
  └───────────────────────┘    └──────────────────────┘    └───────────────────────┘
 ```
 
 ### 3.1 Stack Breakdown
 
-- **Framework**: [Astro v7](https://docs.astro.build) with SSG static site generation (`output: "static"`).
-- **Interactive Islands**: [React 19](https://react.dev) (`@astrojs/react`) with client hydration (`client:load`).
-- **Styling Architecture**: [Tailwind CSS v4](https://tailwindcss.com) via `@tailwindcss/vite` and CSS variables.
-- **Components**: [shadcn/ui](https://ui.shadcn.com) primitives with Radix UI Slot, `clsx`, `tailwind-merge`, and `class-variance-authority`.
-- **Identity & Auth**: [Supabase](https://supabase.com) JavaScript SDK (`@supabase/supabase-js`) supporting Google OAuth and Email/Password flows.
+- **Framework**: [Astro v7](https://docs.astro.build) with `output: 'server'` on the Vercel adapter — every route renders on demand; `/admin/*` also sets `prerender = false`.
+- **Interactive Islands**: [React 19](https://react.dev) (`@astrojs/react`) hydrated with `client:load` (editor, admin login) and `client:only` (admin studio).
+- **Styling Architecture**: [Tailwind CSS v4](https://tailwindcss.com) via `@tailwindcss/vite`, `@theme` tokens in `src/styles/global.css`, plus scoped CSS in `MemeMaker.css`.
+- **Components**: hand-written Astro shells and React components. `components.json` exists but **shadcn/ui is not installed** — there is no `src/components/ui/`, no Radix, `clsx`, `tailwind-merge` or `class-variance-authority` dependency.
+- **Identity & Auth**: End-user accounts are [Clerk](https://clerk.com) (`@clerk/astro`, `clerkMiddleware()` in `src/middleware.ts`) — `<SignInButton mode="modal">` in the header, `<SignIn />`/`<SignUp />` on `/sign-in` and `/sign-up`, and `$authStore` on the client. The **admin** area still uses Supabase email/password (`@supabase/supabase-js`): the access token is mirrored into the `mm-auth-token` cookie so the `/admin` server guard can validate it.
 - **Client Storage Engine**: Custom dual-tier storage (`src/lib/imageStore.ts`) leveraging IndexedDB v2 with graceful `localStorage`/`sessionStorage` synchronization and automatic quota recovery.
 - **Testing**: [Vitest](https://vitest.dev) suite with JSDOM and Fake IndexedDB simulating client environments.
 - **Architecture Knowledge Graph**: [Graphify](https://github.com) AST dependency extraction and continuous graph tracking.
@@ -370,37 +370,36 @@ The comprehensive template discovery hub:
 The core editing environment featuring a responsive 2-column layout:
 
 1. **2D Canvas Rendering Engine**:
-   - Responsive canvas scaling adapting dynamically to natural image aspect ratios (max width: `1000px`).
-   - Text outline rendering with black stroke (`ctx.strokeStyle = "#000"`, `lineWidth = Math.max(4, size / 10)`) ensuring readability on any background.
-   - Draggable text overlays with normalized coordinates $(x, y) \in [0, 1] \times [0, 1]$ and pointer capture (`setPointerCapture`) for smooth movement across mouse and touch devices.
+   - Canvas logic size is `clamp(1000, natural image width, 1600)` px, with aspect ratio preserved; the buffer is only reallocated when the source dimensions change.
+   - Classic captions render white fill with a soft dark shadow (`ctx.shadowBlur ≈ size / 15`) — there is **no** stroke/outline pass. Slim-black captions render as flat fill at weight 600.
+   - During editing, text is a hardware-accelerated **DOM overlay**; `drawMeme(true)` paints it into the canvas only for export. Anything not drawn there is missing from the PNG.
+   - Draggable overlays use normalized coordinates $(x, y) \in [0, 1] \times [0, 1]$, clamped to `[0.02, 0.98]`, with pointer capture (`setPointerCapture`) and rAF-throttled pointer math.
 2. **Rich Typography & Styling Controls**:
-   - Font family picker supporting Impact, Arial, Comic Sans MS, Montserrat, Pacifico, Anton, Roboto, and Open Sans.
-   - Real-time font size slider (range 20px to 100px).
-   - Text color and stroke color pickers.
-   - Top and bottom padding / spacing controls (e.g. classic meme banner format).
-3. **Template Carousel & Alias Matching**:
-   - Built-in horizontal carousel of preset templates plus blank canvas option.
-   - Robust alias mapping (`TEMPLATE_ALIAS_MAP`) resolving friendly names (e.g., `distracted-boyfriend`, `change-my-mind`, `buff-doge`, `anakin-and-padme`, `harold`) to numeric template IDs.
-4. **AI Caption Generator / Prompt Assistant**:
-   - Built-in prompt generator offering contextual meme captions for creative inspiration.
+   - Font catalogue from `AVAILABLE_MEME_FONTS`: Impact, Plain Black (Slim), Arial Black, Anton, Bebas Neue, Montserrat, Oswald, Comic Sans, Times New Roman, JetBrains Mono. (No Pacifico, Roboto or Open Sans.)
+   - Real-time font size slider (range 20px to 100px) plus per-box font resize via drag handles.
+   - Per-box text colour, drag, rotate (±4° snap to 0/90/180/270), and width resize.
+3. **Template Picker & Alias Matching**:
+   - Thumbnail grid of the 20 CDN templates with a debounced (150 ms) search field; selecting one resets per-box overrides.
+   - Robust alias mapping (`TEMPLATE_ALIAS_MAP`) resolving friendly names (e.g., `distracted-boyfriend`, `change-my-mind`, `buff-doge`, `anakin-and-padme`, `harold`) to numeric template IDs; unknown ids fall back to template 1.
+4. **AI** — not implemented. The editor's "MemeMaker AI" banner is static marketing copy and there is no caption generator or model call.
 5. **Export & Sharing Pipeline**:
-   - High-resolution download in PNG, JPEG, or WebP format.
-   - Direct Copy to Clipboard via `navigator.clipboard.write([new ClipboardItem(...)])`.
-   - Native mobile sharing via Web Share API (`navigator.share({ files: [...] })`).
+   - `Generate` composes the image into a **PNG** data URL (`canvas.toDataURL("image/png")`); JPEG and WebP export are not implemented.
+   - `Download` saves that data URL as `mememaker-meme.png` via a temporary anchor.
+   - `Share` uses the Web Share API with the PNG file when `navigator.canShare({ files })` allows it; otherwise it copies the text "My Meme created with MemeMaker" to the clipboard.
+   - Optional watermark stamps "MemeMaker" bottom-left on the exported canvas only.
 
 ### 4.4 Global Navigation & Modals
 
 1. **Header Pill (`src/components/Header.astro`)**:
    - Floating pill navigation bar (`bg-[#1b1b1b]/95 backdrop-blur-xl`).
    - Centered monospace slogan: `"MAKE MEMES, NOT MEETINGS."`.
-   - Interactive Supabase Auth state:
-     - Logged out: Sign In / Sign Up button triggering modal.
-     - Logged in: Profile avatar pill with Google profile picture or generated initials fallback via `getAvatarDisplay()`, with one-click sign out.
-2. **Authentication Modal (`src/components/AuthModal.astro`)**:
-   - Accessible modal dialog (`role="dialog"`, `aria-modal="true"`).
-   - One-click Google OAuth authentication via `supabase.auth.signInWithOAuth({ provider: 'google' })`.
-   - Email/password Sign In and Sign Up tabbed forms with error handling and success notifications.
-   - Dismissible via Escape key, close button, or backdrop click.
+   - Clerk-driven auth state:
+     - `<Show when="signed-out">` renders `<SignInButton mode="modal">` (the "Sign in" pill).
+     - `<Show when="signed-in">` renders Clerk's `<UserButton>` (avatar, manage account, sign out).
+2. **Auth Pages (`src/pages/sign-in.astro`, `src/pages/sign-up.astro`)**:
+   - Clerk-hosted `<SignIn />` / `<SignUp />` components for deep links and redirects.
+   - Providers (Google, GitHub, magic link, password), MFA and branding live in the Clerk dashboard, not in this repo.
+   - `src/components/Footer.astro` opens the same Clerk UI programmatically through `$clerkStore` (`openSignIn`, `openSignUp`, `openUserProfile`), falling back to `/sign-in`.
 3. **Footer Pill (`src/components/Footer.astro`)**:
    - Sleek footer container housing brand mark, copyright, and navigation links to About, Contact, Privacy, Terms, and GitHub.
 4. **Utility Routes**:
@@ -453,7 +452,7 @@ sequenceDiagram
 
 ### 5.2 Deterministic Layout Cache (`src/lib/templateCache.ts`)
 
-- Stores the computed positions, sizes, and tilt angles of cards on the landing page in `mememaker_landing_templates_layout`.
+- Stores the computed positions, sizes, and tilt angles of cards on the landing page in `mememaker_landing_layout_v2` (trending id order lives in `mememaker_trending_templates`).
 - Prevents annoying layout shifts and reshuffling when navigating back to the homepage from the editor or templates catalog.
 
 ---
@@ -468,6 +467,10 @@ sequenceDiagram
    - Dynamic template preview images validate protocol prefixes (`data:image/`, `blob:`, `/`, `http://`, `https://`), preventing `javascript:` injection attacks.
 3. **Client-Isolated Image Processing**:
    - User photos and canvas edits remain entirely on the client's device, eliminating cloud exposure or server leak vectors for private images.
+4. **Transport-Scoped Security Headers** (`vercel.json`):
+   - Strict CSP, HSTS (2 years, preload), `X-Frame-Options: DENY`, `nosniff`, and a restrictive `Permissions-Policy`. Any new third-party origin must be added to the CSP or it is silently blocked.
+5. **Admin Route Guard**:
+   - `/admin/templates` is server-rendered (`prerender = false`). `adminSignIn` mirrors the Supabase access token into the `mm-auth-token` cookie (`src/lib/sessionCookie.ts`); the page verifies that token with Supabase (`auth.getUser`), checks membership in `public.admin_users`, and redirects to `/admin/login` otherwise. Because the header is Clerk-only, an expired mirrored token costs one bounce through `/admin/login`, which rewrites it. RLS on `templates` remains the actual write protection — the guard only avoids shipping the admin shell to unauthenticated visitors.
 
 ---
 
@@ -475,13 +478,17 @@ sequenceDiagram
 
 The codebase enforces quality via an automated Vitest test suite and static build validation:
 
-- **Unit Tests (`tests/`)**:
-  - `imageStore.test.ts`: Quota error handling, IndexedDB CRUD, and localStorage syncing.
+- **Unit Tests (`tests/`)** — 9 files, 93 tests:
+  - `templateBoxes.test.ts`: Box coordinates/bounds, drag clamping, handle placement, font scaling (no double-scale), rotation snapping, and preview/export size parity across viewports.
+  - `memeMaker.test.ts`: Template names, alias resolution (including `doge` → 8 and `harold` → 20), and the uppercase-on-canvas rule.
+  - `adminTemplates.test.ts`: Fallback templates, DB fetch, admin save preserving rotation/width/font ratio, and the font catalogue.
+  - `performanceTdd.test.ts`: Template cache + invalidation, sessionStorage persistence, search matching, pagination, and lazy session detection.
+  - `imageStore.test.ts`: Quota error handling, IndexedDB CRUD, localStorage syncing, custom-template CRUD and `userId` scoping.
+  - `auth.test.ts`: legacy Supabase OAuth helpers (redirect cleaning, query/hash error parsing) and the admin session cookie.
+  - `avatar.test.ts`: legacy avatar helpers — URL resolution, metadata precedence, and null safety (the UI now uses Clerk's `UserButton`).
   - `templateCache.test.ts`: Layout generation determinism and corruption recovery.
-  - `avatar.test.ts`: User avatar URL resolution, metadata initials extraction, and null safety.
-  - `memeMaker.test.ts`: Template alias resolution, normalized coordinate constraints, and bounds checking.
-  - `sitemap.test.ts`: Comprehensive static route verification in generated sitemap.
+  - `sitemap.test.ts`: Comprehensive static route verification in the generated sitemap.
 - **Build Verification**:
-  - `npm test`: Runs Vitest suite (23 tests passing).
-  - `npm run build`: Executes `astro build` static output compilation.
+  - `npm test`: Runs the Vitest suite (93 tests across 9 files).
+  - `npm run build`: Executes `astro build` (`output: 'server'` + Vercel function bundle).
   - `graphify update .`: Synchronizes the project's architectural knowledge graph.

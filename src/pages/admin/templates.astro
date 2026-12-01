@@ -4,19 +4,52 @@ export const prerender = false;
 import Layout from "../../layouts/Layout.astro";
 import AdminStudio from "../../components/admin/AdminStudio";
 import { createClient } from "@supabase/supabase-js";
+import { readAuthToken } from "../../lib/sessionCookie";
 
-// Server-side auth guard — runs before any HTML is sent to the client
+// Server-side auth guard — runs before any HTML is sent to the client.
+// The browser mirrors its Supabase access token into the `mm-auth-token` cookie
+// (see src/lib/sessionCookie.ts); here we verify that token with Supabase and
+// confirm the user is listed in public.admin_users. RLS on `templates` remains
+// the real write protection, this only avoids shipping the admin shell to
+// unauthenticated visitors.
 const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL;
 const supabaseKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY;
 
 if (supabaseUrl && supabaseKey && !supabaseUrl.includes("placeholder")) {
-  const supabase = createClient(supabaseUrl, supabaseKey);
-  const authHeader = Astro.request.headers.get("cookie") || "";
+  const token = readAuthToken(Astro.request.headers.get("cookie"));
 
-  const { data: { session } } = await supabase.auth.getSession();
-
-  if (!session) {
+  if (!token) {
     return Astro.redirect("/admin/login");
+  }
+
+  // Scope the client to the visitor's token so RLS evaluates auth.uid()
+  const authedClient = createClient(supabaseUrl, supabaseKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+    global: {
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  });
+
+  const {
+    data: { user },
+  } = await authedClient.auth.getUser(token);
+
+  if (!user) {
+    return Astro.redirect("/admin/login");
+  }
+
+  const { data: adminRow } = await authedClient
+    .from("admin_users")
+    .select("id")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (!adminRow) {
+    return Astro.redirect("/admin/login?denied=1");
   }
 }
 ---

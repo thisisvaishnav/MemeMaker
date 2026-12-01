@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
-import { adminSignIn, getAdminSession } from "../../lib/adminAuth";
+import {
+  adminSignIn,
+  getAdminSession,
+  syncAdminSessionCookie,
+} from "../../lib/adminAuth";
 
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_SECONDS = 60;
@@ -16,12 +20,26 @@ export default function AdminLogin() {
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
-    getAdminSession().then((session) => {
-      if (session) {
-        window.location.href = "/admin/templates";
-      } else {
-        setIsChecking(false);
+    const denied =
+      new URLSearchParams(window.location.search).get("denied") === "1";
+
+    getAdminSession().then(async (session) => {
+      if (session && !denied) {
+        // Refresh the guard cookie before handing over to the server-rendered route.
+        // If the cookie cannot be written, stay here instead of redirect-looping.
+        if (await syncAdminSessionCookie()) {
+          window.location.href = "/admin/templates";
+          return;
+        }
       }
+
+      if (session && denied) {
+        setError(
+          "This account does not have admin privileges. Sign in with an admin account."
+        );
+      }
+
+      setIsChecking(false);
     });
   }, []);
 
