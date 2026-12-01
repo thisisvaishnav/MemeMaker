@@ -44,6 +44,19 @@ Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
 
 This enables HSTS for 2 years. **Do not remove or weaken this header** — it is a security requirement. If the site has a DNS misconfiguration, HSTS will prevent browser bypass (intentional).
 
+### Content-Security-Policy
+
+Also in `vercel.json`. The header allowlists every third-party origin the app loads: Google Analytics,
+Vercel Speed Insights, Supabase, Google Fonts, and Clerk — `https://*.clerk.accounts.dev`,
+`https://clerk.realmememaker.com` and `https://challenges.cloudflare.com` in `script-src`; the FAPI hosts
+and `https://*.protect.clerk.com:*` in `connect-src`; `frame-src` for the bot-protection iframe; and
+`worker-src 'self' blob:`.
+
+If a feature works locally but silently breaks in production, check DevTools → Console for a CSP violation
+first. `astro dev` sends no CSP, so a missing origin only shows up after deploy. If production Clerk uses a
+custom FAPI domain other than `clerk.realmememaker.com`, add that exact host to `script-src` and
+`connect-src` (see PRD §10.10).
+
 ---
 
 ## Troubleshooting
