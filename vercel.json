@@ -52,7 +52,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://va.vercel-scripts.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https: https://xmlcrgqhyxzmxwzuyaum.supabase.co; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://xmlcrgqhyxzmxwzuyaum.supabase.co https://www.google-analytics.com; media-src 'none'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://va.vercel-scripts.com https://challenges.cloudflare.com https://*.clerk.accounts.dev https://clerk.realmememaker.com https://*.protect.clerk.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https: https://xmlcrgqhyxzmxwzuyaum.supabase.co; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://xmlcrgqhyxzmxwzuyaum.supabase.co https://www.google-analytics.com https://*.clerk.accounts.dev https://clerk.realmememaker.com https://*.protect.clerk.com:* https://clerk-telemetry.com https://*.clerk-telemetry.com; media-src 'none'; object-src 'none'; frame-src 'self' https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
         }
       ]
     }

@@ -11,6 +11,20 @@ do not need to read all of `src/` to get oriented.
 parts of it. When code changes and those files do not, the next agent (or human) is actively misled — that
 is worse than missing documentation.
 
+**Enforced in CI, not just asked for.** `.github/workflows/docs-sync.yml` runs
+`scripts/check-docs-sync.sh` on every pull request. If a watched file changed and `PRD.md` did not, the
+`docs-sync` check fails and the PR is blocked. Watched: `src/`, `tests/`, `vercel.json`,
+`astro.config.mjs`, `package.json`, `.env.example`, `supabase/migrations/` — everything whose contents this
+file and `PRD.md` quote as fact. Lockfiles, `dist/` and `graphify-out/` are not watched. Run the same check
+locally before pushing:
+
+```bash
+BASE_REF=main bash scripts/check-docs-sync.sh
+```
+
+The check proves a doc changed, not that it is *right* — CI cannot read a diff for accuracy. Judging the
+PRD edit is still the reviewer's job.
+
 ### Change → document map
 
 | If you change… | Update, in the same change |
@@ -48,6 +62,9 @@ Before saying a change is complete:
 - [ ] `PRD.md` describes the new behaviour: FR row, journey, route, code-map row, data/storage, tests.
 - [ ] `README.md` and `DESIGN.md` still match the code (tree, stack, UI surface, storage, tokens, auth).
 - [ ] `.env.example` lists any new variable; `AGENTS.md` lists any new command or dependency.
+- [ ] Any watched file changed (`src/`, `tests/`, `vercel.json`, `astro.config.mjs`, `package.json`,
+      `.env.example`, `supabase/migrations/`) ⇒ `PRD.md` was edited too — otherwise the `docs-sync` CI
+      check fails.
 - [ ] `graphify update .` has been run if code files changed.
 
 ## Development
@@ -98,6 +115,10 @@ Consult these guides before working on related tasks:
 - **SSL**: Auto-provisioned by Vercel via Let's Encrypt
 - **HSTS**: Enabled (`max-age=63072000; includeSubDomains; preload`) in `vercel.json`
 
+- **CSP**: `vercel.json` allowlists every third-party origin (GA, Speed Insights, Supabase, Google Fonts,
+  and the Clerk FAPI/Cloudflare bot-protection hosts). A new script from an unlisted origin fails only in
+  deployed environments — `astro dev` sends no CSP. See PRD §10.10 before editing it.
+
 > If `ERR_CERT_COMMON_NAME_INVALID` appears: check GoDaddy → DNS → `A` record for `@` is `216.198.79.1`
 > (`76.76.21.21` is Vercel's older IP). See `DEPLOYMENT.md` for the full runbook.
 
@@ -118,7 +139,8 @@ Project requirements take precedence over generic global rules:
    ```
    Ensure Astro static/SSR compilation and TypeScript type checking succeed without errors.
 4. **Docs Sync**: update `PRD.md` plus the files it mirrors (`README.md`, `DESIGN.md`, `.env.example`,
-   `AGENTS.md`) in the same change — see *Docs Sync* above and its change → document map.
+   `AGENTS.md`) in the same change — see *Docs Sync* above and its change → document map. Verified in CI by
+   `scripts/check-docs-sync.sh` (`.github/workflows/docs-sync.yml`).
 5. **Knowledge Graph Sync**:
    After modifying code files, update the graph:
    ```bash

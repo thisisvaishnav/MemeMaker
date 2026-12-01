@@ -30,7 +30,10 @@ all of `src/` to get oriented.
 
 > **Keep `PRD.md`, this README and `DESIGN.md` in sync with the code.** Adding, changing or removing a
 > feature means updating the matching PRD section (and the README/DESIGN claims it invalidates) in the same
-> PR — see *Docs Sync* in [`AGENTS.md`](./AGENTS.md) for the change → document map.
+> PR — see *Docs Sync* in [`AGENTS.md`](./AGENTS.md) for the change → document map. This is enforced: a PR
+> that changes `src/`, `tests/`, `vercel.json`, `astro.config.mjs`, `package.json`, `.env.example` or
+> `supabase/migrations/` without touching `PRD.md` fails the `docs-sync` CI check
+> ([`.github/workflows/docs-sync.yml`](./.github/workflows/docs-sync.yml)).
 
 Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
 
@@ -47,7 +50,7 @@ Any static assets, like images, can be placed in the `public/` directory.
 - **Styling**: [Tailwind CSS v4](https://tailwindcss.com)
 - **User Accounts**: [Clerk](https://clerk.com) (`@clerk/astro`) — modal sign-in from the header plus `/sign-in` and `/sign-up` pages; `src/middleware.ts` wraps every request with `clerkMiddleware()`
 - **Database & Admin Auth**: [Supabase](https://supabase.com) — templates, `admin_users`, storage, and the email/password admin login (integrated via Supabase MCP)
-- **Icons**: [Lucide React](https://lucide.dev)
+- **Icons**: hand-written inline SVG — **no icon library is installed**
 - **Codebase Knowledge Graph**: [Graphify](https://github.com/safishamsi/graphify)
 
 ## 🧠 Codebase Knowledge Graph (Graphify)
