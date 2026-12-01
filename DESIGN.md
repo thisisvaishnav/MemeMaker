@@ -469,6 +469,7 @@ sequenceDiagram
    - User photos and canvas edits remain entirely on the client's device, eliminating cloud exposure or server leak vectors for private images.
 4. **Transport-Scoped Security Headers** (`vercel.json`):
    - Strict CSP, HSTS (2 years, preload), `X-Frame-Options: DENY`, `nosniff`, and a restrictive `Permissions-Policy`. Any new third-party origin must be added to the CSP or it is silently blocked.
+   - The CSP allowlists Clerk explicitly: FAPI hosts and `https://challenges.cloudflare.com` in `script-src`, the FAPI hosts plus `https://*.protect.clerk.com:*` in `connect-src`, `frame-src` for the bot-protection iframe, and `worker-src 'self' blob:`. See PRD §10.10 for the exact directives and the production-FAPI caveat.
 5. **Admin Route Guard**:
    - `/admin/templates` is server-rendered (`prerender = false`). `adminSignIn` mirrors the Supabase access token into the `mm-auth-token` cookie (`src/lib/sessionCookie.ts`); the page verifies that token with Supabase (`auth.getUser`), checks membership in `public.admin_users`, and redirects to `/admin/login` otherwise. Because the header is Clerk-only, an expired mirrored token costs one bounce through `/admin/login`, which rewrites it. RLS on `templates` remains the actual write protection — the guard only avoids shipping the admin shell to unauthenticated visitors.
 

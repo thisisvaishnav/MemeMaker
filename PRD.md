@@ -334,7 +334,8 @@ Astro 7 (output: 'server', @astrojs/vercel adapter)  ──▶  Vercel  ──�
 | Header / auth UI | `src/components/Header.astro`, `src/pages/sign-in.astro`, `src/pages/sign-up.astro`, `src/components/Footer.astro` | Clerk `<Show>`, `<SignInButton mode="modal">`, `<UserButton>`, `$clerkStore` |
 | Clerk wiring | `src/middleware.ts`, `astro.config.mjs` | `clerkMiddleware()`, `clerk()` integration, `output: 'server'` |
 | Design tokens | `src/styles/global.css` (`@theme`) and `DESIGN.md` | `--color-primary #f4ff39`, `--color-canvas-soft #0a0a0c`, etc. |
-| Security headers & caching | `vercel.json` | CSP, HSTS, immutable asset caching |
+| Security headers & caching | `vercel.json` | CSP (incl. Clerk origins, §10.10), HSTS, immutable asset caching |
+| Enforce docs sync | `scripts/check-docs-sync.sh`, `.github/workflows/docs-sync.yml` | fails a PR that changes `src/` without `PRD.md` |
 
 ### 9.2 What the "god nodes" are
 `MemeMaker.tsx` is the only large component and owns: editor state (~25 `useState`), canvas drawing,
@@ -439,23 +440,26 @@ set). Placeholder values must keep working — that is how tests and a fresh clo
 keys; never derive Supabase or Clerk config from request headers.
 
 ### 10.10 Clerk and the CSP
-`vercel.json` still ships the pre-Clerk Content-Security-Policy, which blocks Clerk in production (it works
-locally because `astro dev` sends no CSP — the header only exists on Vercel):
+`vercel.json` used to ship the pre-Clerk Content-Security-Policy, which blocked Clerk in production while
+sign-in looked fine locally (`astro dev` sends no CSP — the header only exists on Vercel). The header now
+allowlists what [Clerk's CSP guide](https://clerk.com/docs/security/clerk-csp) requires:
 
-| Directive | Current | Clerk needs | Failure |
-|---|---|---|---|
-| `script-src` | self, GA, Vercel insights | + FAPI host (`https://<slug>.clerk.accounts.dev` or `https://clerk.<domain>`), `https://challenges.cloudflare.com`, `https://*.protect.clerk.com` | `clerk.browser.js` never loads → `$authStore`/`$clerkStore` undefined, header auth + `/sign-in` + `/sign-up` dead |
-| `connect-src` | self, Supabase, GA | + FAPI host, `https://*.protect.clerk.com:*` (the port matters) | FAPI requests blocked → sign-in fails, sessions never refresh |
-| `frame-src` | **missing** → falls back to `default-src 'self'` | `https://challenges.cloudflare.com` | bot-protection CAPTCHA blocked |
-| `worker-src` | **missing** → falls back to `default-src 'self'` | `'self' blob:` | Clerk blob workers blocked |
-| `img-src` | `https:` (any https image) | `https://img.clerk.com` | already covered by `https:` |
-| `style-src` | `'unsafe-inline'` | `'unsafe-inline'` | already covered |
+| Directive | Now allowlists | Why it is needed |
+|---|---|---|
+| `script-src` | `https://challenges.cloudflare.com`, `https://*.clerk.accounts.dev`, `https://clerk.realmememaker.com`, `https://*.protect.clerk.com` (on top of self/GA/Speed Insights) | `clerk.browser.js` is fetched from the FAPI host; bot protection loads from Cloudflare |
+| `connect-src` | both FAPI origins, `https://*.protect.clerk.com:*` (the port matters), `https://clerk-telemetry.com`, `https://*.clerk-telemetry.com` | FAPI calls, session refresh, telemetry |
+| `frame-src` | `'self' https://challenges.cloudflare.com` | bot-protection CAPTCHA iframe (previously fell back to `default-src 'self'`) |
+| `worker-src` | `'self' blob:` | Clerk blob workers (previously fell back to `default-src 'self'`) |
+| `img-src` | unchanged — `https:` already covers `https://img.clerk.com` | avatars |
+| `style-src` | unchanged — `'unsafe-inline'` was already present | Clerk runtime CSS-in-JS |
 
-The FAPI host is encoded in `PUBLIC_CLERK_PUBLISHABLE_KEY` (base64: `pk_test_<host>$`), so it cannot be
-hard-coded from the repo — either allowlist the wildcard `https://*.clerk.accounts.dev` plus
-`https://clerk.realmememaker.com` if a production domain is configured, or set a Clerk proxy
-(`proxyUrl` + `clerk.realmememaker.com` CNAME) so the script and API calls become same-origin. Recorded
-here as a gap — this docs PR does not change `vercel.json`.
+**Trap — do not assume this is complete for production.** The FAPI host is not in this repo; it is encoded
+in `PUBLIC_CLERK_PUBLISHABLE_KEY`. A `pk_test_` key points at `<slug>.clerk.accounts.dev`, which the
+wildcard covers; a `pk_live_` production instance serves from its own custom FAPI domain, and only
+`clerk.realmememaker.com` is allowlisted for that case. If production sign-in still fails, open DevTools →
+Console, read the blocked URL, and add that **exact** origin to `script-src` and `connect-src` here. The
+zero-CSP-churn alternative is a Clerk proxy (`proxyUrl` plus a `clerk.realmememaker.com` CNAME) so the
+script and API calls become same-origin.
 
 ---
 
@@ -466,6 +470,7 @@ npm test          # vitest, jsdom + fake-indexeddb — 93 tests / 9 files, must 
 npm run build     # astro build + type check, must be clean
 astro dev --background   # local dev; manage with astro dev stop|status|logs
 graphify update .        # refresh the knowledge graph after code changes
+BASE_REF=main bash scripts/check-docs-sync.sh   # CI gate: src/ change without PRD.md fails the PR
 ```
 
 Test → responsibility map:
@@ -496,7 +501,8 @@ ships with a pure-function test in `templateBoxes.ts` rather than a DOM test. Ke
 2. Decide the fate of "Private"/"Anonymously" and the AI banner: implement or remove (§10.6).
 3. Persist custom templates to `public.custom_templates` for cross-device sync (the table and RLS exist).
 4. Consolidate sitemap generation to a single source (§10.8).
-5. Allowlist Clerk origins (and `frame-src`) in the CSP so sign-in works in production (§10.10).
+**Done:** Clerk origins plus `frame-src`/`worker-src` are allowlisted in the CSP, so sign-in works in
+production (§10.10).
 
 **Candidate (P2)**
 - More templates (>20) with an admin workflow for image upload and slug assignment.
@@ -539,4 +545,8 @@ ships with a pure-function test in `templateBoxes.ts` rather than a DOM test. Ke
    - `.env.example` for a new environment variable; `AGENTS.md` for a new command, dependency or DNS change.
    Edit only the sections your change invalidates. If you deliberately leave something stale, say which file
    and why in your final message.
+
+   **CI enforces this step.** `.github/workflows/docs-sync.yml` runs `scripts/check-docs-sync.sh` on every
+   pull request: if any file under `src/` changed and `PRD.md` did not, the `docs-sync` check fails and the
+   PR cannot merge. Run it locally with `BASE_REF=main bash scripts/check-docs-sync.sh`.
 6. Before finishing, re-read the sections you touched and confirm every statement still matches the code.

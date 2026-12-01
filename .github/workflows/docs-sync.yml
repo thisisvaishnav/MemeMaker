@@ -1,0 +1,31 @@
+name: docs-sync
+
+# Fails a pull request that changes src/ without updating PRD.md.
+# Rationale and the full change -> document map: "Docs Sync" in AGENTS.md.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-sync-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  prd-sync:
+    name: PRD.md updated with src/ changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the PR head with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check docs sync
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: bash scripts/check-docs-sync.sh
