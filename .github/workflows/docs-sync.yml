@@ -1,6 +1,7 @@
 name: docs-sync
 
-# Fails a pull request that changes src/ without updating PRD.md.
+# Fails a pull request that changes a watched file (src/, tests/, vercel.json, astro.config.mjs,
+# package.json, .env.example, supabase/migrations/) without updating PRD.md.
 # Rationale and the full change -> document map: "Docs Sync" in AGENTS.md.
 
 on:
@@ -16,7 +17,7 @@ concurrency:
 
 jobs:
   prd-sync:
-    name: PRD.md updated with src/ changes
+    name: PRD.md updated with code/config changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

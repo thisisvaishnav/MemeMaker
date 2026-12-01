@@ -31,7 +31,8 @@ all of `src/` to get oriented.
 > **Keep `PRD.md`, this README and `DESIGN.md` in sync with the code.** Adding, changing or removing a
 > feature means updating the matching PRD section (and the README/DESIGN claims it invalidates) in the same
 > PR — see *Docs Sync* in [`AGENTS.md`](./AGENTS.md) for the change → document map. This is enforced: a PR
-> that changes `src/` without touching `PRD.md` fails the `docs-sync` CI check
+> that changes `src/`, `tests/`, `vercel.json`, `astro.config.mjs`, `package.json`, `.env.example` or
+> `supabase/migrations/` without touching `PRD.md` fails the `docs-sync` CI check
 > ([`.github/workflows/docs-sync.yml`](./.github/workflows/docs-sync.yml)).
 
 Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
