@@ -439,11 +439,23 @@ set). Placeholder values must keep working — that is how tests and a fresh clo
 keys; never derive Supabase or Clerk config from request headers.
 
 ### 10.10 Clerk and the CSP
-`vercel.json` still ships the pre-Clerk Content-Security-Policy: `script-src`, `connect-src` and `img-src`
-allow Supabase, Google Fonts and analytics, but **no Clerk origins**, and there is no `frame-src`. Clerk's
-frontend API (`https://<app>.clerk.accounts.dev`, or the custom domain) must be allowlisted for
-`script-src`, `connect-src`, `img-src` and the sign-in iframe, or the modal and `/sign-in` are blocked in
-production. Recorded here as a gap — this docs PR does not change `vercel.json`.
+`vercel.json` still ships the pre-Clerk Content-Security-Policy, which blocks Clerk in production (it works
+locally because `astro dev` sends no CSP — the header only exists on Vercel):
+
+| Directive | Current | Clerk needs | Failure |
+|---|---|---|---|
+| `script-src` | self, GA, Vercel insights | + FAPI host (`https://<slug>.clerk.accounts.dev` or `https://clerk.<domain>`), `https://challenges.cloudflare.com`, `https://*.protect.clerk.com` | `clerk.browser.js` never loads → `$authStore`/`$clerkStore` undefined, header auth + `/sign-in` + `/sign-up` dead |
+| `connect-src` | self, Supabase, GA | + FAPI host, `https://*.protect.clerk.com:*` (the port matters) | FAPI requests blocked → sign-in fails, sessions never refresh |
+| `frame-src` | **missing** → falls back to `default-src 'self'` | `https://challenges.cloudflare.com` | bot-protection CAPTCHA blocked |
+| `worker-src` | **missing** → falls back to `default-src 'self'` | `'self' blob:` | Clerk blob workers blocked |
+| `img-src` | `https:` (any https image) | `https://img.clerk.com` | already covered by `https:` |
+| `style-src` | `'unsafe-inline'` | `'unsafe-inline'` | already covered |
+
+The FAPI host is encoded in `PUBLIC_CLERK_PUBLISHABLE_KEY` (base64: `pk_test_<host>$`), so it cannot be
+hard-coded from the repo — either allowlist the wildcard `https://*.clerk.accounts.dev` plus
+`https://clerk.realmememaker.com` if a production domain is configured, or set a Clerk proxy
+(`proxyUrl` + `clerk.realmememaker.com` CNAME) so the script and API calls become same-origin. Recorded
+here as a gap — this docs PR does not change `vercel.json`.
 
 ---
 
