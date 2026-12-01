@@ -335,7 +335,7 @@ Astro 7 (output: 'server', @astrojs/vercel adapter)  ──▶  Vercel  ──�
 | Clerk wiring | `src/middleware.ts`, `astro.config.mjs` | `clerkMiddleware()`, `clerk()` integration, `output: 'server'` |
 | Design tokens | `src/styles/global.css` (`@theme`) and `DESIGN.md` | `--color-primary #f4ff39`, `--color-canvas-soft #0a0a0c`, etc. |
 | Security headers & caching | `vercel.json` | CSP (incl. Clerk origins, §10.10), HSTS, immutable asset caching |
-| Enforce docs sync | `scripts/check-docs-sync.sh`, `.github/workflows/docs-sync.yml` | fails a PR that changes `src/` without `PRD.md` |
+| Enforce docs sync | `scripts/check-docs-sync.sh`, `.github/workflows/docs-sync.yml` | fails a PR that changes a watched file (`src/`, `tests/`, `vercel.json`, `astro.config.mjs`, `package.json`, `.env.example`, `supabase/migrations/`) without `PRD.md` |
 
 ### 9.2 What the "god nodes" are
 `MemeMaker.tsx` is the only large component and owns: editor state (~25 `useState`), canvas drawing,
@@ -470,7 +470,7 @@ npm test          # vitest, jsdom + fake-indexeddb — 93 tests / 9 files, must 
 npm run build     # astro build + type check, must be clean
 astro dev --background   # local dev; manage with astro dev stop|status|logs
 graphify update .        # refresh the knowledge graph after code changes
-BASE_REF=main bash scripts/check-docs-sync.sh   # CI gate: src/ change without PRD.md fails the PR
+BASE_REF=main bash scripts/check-docs-sync.sh   # CI gate: watched change without PRD.md fails the PR
 ```
 
 Test → responsibility map:
@@ -547,6 +547,9 @@ production (§10.10).
    and why in your final message.
 
    **CI enforces this step.** `.github/workflows/docs-sync.yml` runs `scripts/check-docs-sync.sh` on every
-   pull request: if any file under `src/` changed and `PRD.md` did not, the `docs-sync` check fails and the
-   PR cannot merge. Run it locally with `BASE_REF=main bash scripts/check-docs-sync.sh`.
+   pull request: if a watched file changed and `PRD.md` did not, the `docs-sync` check fails and the PR
+   cannot merge. Watched = `src/`, `tests/`, `vercel.json`, `astro.config.mjs`, `package.json`,
+   `.env.example`, `supabase/migrations/` — the files this document quotes as fact. Run it locally with
+   `BASE_REF=main bash scripts/check-docs-sync.sh`. It confirms `PRD.md` changed, not that the edit is
+   accurate; that is what review is for.
 6. Before finishing, re-read the sections you touched and confirm every statement still matches the code.

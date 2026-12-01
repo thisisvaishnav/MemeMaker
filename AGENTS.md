@@ -12,12 +12,18 @@ parts of it. When code changes and those files do not, the next agent (or human)
 is worse than missing documentation.
 
 **Enforced in CI, not just asked for.** `.github/workflows/docs-sync.yml` runs
-`scripts/check-docs-sync.sh` on every pull request. If any file under `src/` changed and `PRD.md` did not,
-the `docs-sync` check fails and the PR is blocked. Run the same check locally before pushing:
+`scripts/check-docs-sync.sh` on every pull request. If a watched file changed and `PRD.md` did not, the
+`docs-sync` check fails and the PR is blocked. Watched: `src/`, `tests/`, `vercel.json`,
+`astro.config.mjs`, `package.json`, `.env.example`, `supabase/migrations/` — everything whose contents this
+file and `PRD.md` quote as fact. Lockfiles, `dist/` and `graphify-out/` are not watched. Run the same check
+locally before pushing:
 
 ```bash
 BASE_REF=main bash scripts/check-docs-sync.sh
 ```
+
+The check proves a doc changed, not that it is *right* — CI cannot read a diff for accuracy. Judging the
+PRD edit is still the reviewer's job.
 
 ### Change → document map
 
@@ -56,7 +62,9 @@ Before saying a change is complete:
 - [ ] `PRD.md` describes the new behaviour: FR row, journey, route, code-map row, data/storage, tests.
 - [ ] `README.md` and `DESIGN.md` still match the code (tree, stack, UI surface, storage, tokens, auth).
 - [ ] `.env.example` lists any new variable; `AGENTS.md` lists any new command or dependency.
-- [ ] Anything under `src/` changed ⇒ `PRD.md` was edited too — otherwise the `docs-sync` CI check fails.
+- [ ] Any watched file changed (`src/`, `tests/`, `vercel.json`, `astro.config.mjs`, `package.json`,
+      `.env.example`, `supabase/migrations/`) ⇒ `PRD.md` was edited too — otherwise the `docs-sync` CI
+      check fails.
 - [ ] `graphify update .` has been run if code files changed.
 
 ## Development
