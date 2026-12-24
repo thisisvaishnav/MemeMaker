@@ -118,7 +118,7 @@ IndexedDB database `meme-image-store` v2 holds `images` and `custom_templates`
 
 ### Export
 
-**PNG only.** `Generate` composes the canvas to a PNG data URL and `Download` saves it as
+**PNG only.** After the selected image finishes decoding, `Generate` composes the canvas synchronously to a PNG data URL and `Download` saves it as
 `mememaker-meme.png`; Share uses the Web Share API with that PNG file and falls back to copying
 link text to the clipboard. JPEG/WebP export does not exist yet. Text is drawn onto the canvas
 only for the export — during editing it is a DOM overlay — so anything visible but not drawn in
@@ -133,7 +133,7 @@ All commands are run from the root of the project, from a terminal:
 | `npm install`             | Installs dependencies                            |
 | `npm run dev`             | Starts local dev server at `localhost:4321`      |
 | `npm run build`           | Build your production site to `./dist/`          |
-| `npm test`                | Runs the Vitest suite (10 files, 98 tests)        |
+| `npm test`                | Runs the Vitest suite (10 files, 102 tests)        |
 | `npm run preview`         | Preview your build locally, before deploying     |
 | `npm run graphify`        | Rebuilds Graphify codebase knowledge graph       |
 | `npm run graphify:export` | Exports interactive graph HTML                   |
