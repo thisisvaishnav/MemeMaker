@@ -92,7 +92,7 @@ Current UI surface:
 | `src/pages/sign-in.astro`, `src/pages/sign-up.astro` | Clerk-hosted `<SignIn />` / `<SignUp />` pages |
 | `src/middleware.ts` | `clerkMiddleware()` — attaches Clerk auth to every request |
 | `src/components/Footer.astro` | footer pill |
-| `src/components/MemeMaker.tsx` | editor island (`/edit`) |
+| `src/components/MemeMaker.tsx` | editor island (`/edit`), unified Text/Style/Media control panel and persistent export footer |
 | `src/components/admin/AdminLogin.tsx` | admin sign-in form |
 | `src/components/admin/AdminStudio.tsx` | admin template studio |
 
@@ -133,7 +133,7 @@ All commands are run from the root of the project, from a terminal:
 | `npm install`             | Installs dependencies                            |
 | `npm run dev`             | Starts local dev server at `localhost:4321`      |
 | `npm run build`           | Build your production site to `./dist/`          |
-| `npm test`                | Runs the Vitest suite (10 files, 102 tests)        |
+| `npm test`                | Runs the Vitest suite (10 files, 104 tests)        |
 | `npm run preview`         | Preview your build locally, before deploying     |
 | `npm run graphify`        | Rebuilds Graphify codebase knowledge graph       |
 | `npm run graphify:export` | Exports interactive graph HTML                   |

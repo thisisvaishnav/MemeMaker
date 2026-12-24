@@ -65,8 +65,8 @@ button {
   align-items: center;
   justify-content: center;
 
-  background: #19bde7;
-  color: #101010;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 
   border-radius: 4px;
 
@@ -284,8 +284,8 @@ button {
 }
 
 .download-btn {
-  background: #19bde7;
-  color: #061016;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 }
 
 .share-btn {
@@ -436,7 +436,7 @@ button {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #19bde7;
+  color: var(--color-primary);
   display: block;
 }
 
@@ -452,7 +452,7 @@ button {
 }
 
 .box-reset-pos-btn:hover {
-  color: #19bde7;
+  color: var(--color-primary);
 }
 
 /* TRANSFORM BOUNDING BOX & INTERACTIVE CONTROLS */
@@ -473,13 +473,12 @@ button {
   transition: outline-color 0.15s ease;
 }
 
-.transform-box.is-selected,
-.transform-box.is-hovered {
-  outline-color: rgba(25, 189, 231, 0.75);
+.transform-box.is-selected {
+  outline-color: color-mix(in srgb, var(--color-primary) 75%, transparent);
 }
 
 .transform-box.is-transforming {
-  outline-color: #19bde7;
+  outline-color: var(--color-primary);
 }
 
 /* TYPOGRAPHY FOR TEXT CONTENT */
@@ -514,7 +513,7 @@ button {
   top: -22px;
   width: 1.5px;
   height: 18px;
-  background: #19bde7;
+  background: var(--color-primary);
   transform: translateX(-50%);
   pointer-events: none;
   z-index: 14;
@@ -529,8 +528,8 @@ button {
   height: 22px;
   border-radius: 50%;
   background: #0d1522;
-  border: 1.5px solid #19bde7;
-  color: #19bde7;
+  border: 1.5px solid var(--color-primary);
+  color: var(--color-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -547,8 +546,8 @@ button {
 
 .rotate-handle:hover,
 .rotate-handle:active {
-  background: #19bde7;
-  color: #0b111e;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
   cursor: grabbing;
 }
 
@@ -565,7 +564,7 @@ button {
   width: 9px;
   height: 9px;
   background: #ffffff;
-  border: 1.5px solid #19bde7;
+  border: 1.5px solid var(--color-primary);
   border-radius: 2px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
   pointer-events: auto;
@@ -613,7 +612,7 @@ button {
   font-size: 10px;
   font-weight: 800;
   text-transform: uppercase;
-  color: #19bde7;
+  color: var(--color-primary);
   letter-spacing: 0.06em;
 }
 
@@ -630,7 +629,7 @@ button {
 }
 
 .admin-save-pos-btn {
-  background: #19bde7;
+  background: var(--color-primary);
   color: #000;
   font-weight: 700;
   font-size: 11px;
@@ -643,7 +642,7 @@ button {
 }
 
 .admin-save-pos-btn:hover {
-  background: #15a8cf;
+  background: #e5f224;
 }
 
 .admin-save-msg {
@@ -679,7 +678,7 @@ button {
 }
 
 .text-input:focus {
-  border-color: #19bde7;
+  border-color: var(--color-primary);
 }
 
 .text-input::placeholder {
@@ -731,7 +730,7 @@ button {
 
 .font-controls input {
   flex: 1;
-  accent-color: #19bde7;
+  accent-color: var(--color-primary);
 }
 
 
@@ -772,9 +771,9 @@ button {
 }
 
 .layer-style-toggle-btn.is-slim {
-  background: #19bde7;
-  color: #051016;
-  border-color: #19bde7;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border-color: var(--color-primary);
   font-weight: 700;
 }
 
@@ -805,7 +804,7 @@ button {
 
 .add-plain-btn:hover {
   background: #2e353e !important;
-  border-color: #19bde7 !important;
+  border-color: var(--color-primary) !important;
   color: #fff !important;
 }
 
@@ -826,7 +825,7 @@ button {
 }
 
 .options input {
-  accent-color: #19bde7;
+  accent-color: var(--color-primary);
 }
 
 .options-toggle {
@@ -882,8 +881,8 @@ button {
 .generate-btn {
   flex: 1;
 
-  background: #19bde7;
-  color: #051016;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
 
   border: 0;
   border-radius: 3px;
@@ -895,7 +894,7 @@ button {
 }
 
 .generate-btn:hover {
-  background: #38c9ed;
+  background: #e5f224;
 }
 
 .reset-btn {
@@ -931,7 +930,7 @@ button {
 }
 
 .ai-banner strong {
-  color: #19bde7;
+  color: var(--color-primary);
   margin-left: 4px;
 }
 
@@ -967,7 +966,7 @@ button {
   background: transparent;
   border: 0;
 
-  color: #19bde7;
+  color: var(--color-primary);
 
   font-size: 11px;
 }
@@ -1314,7 +1313,7 @@ button {
 .download-hint-label {
   font-size: 10px;
   font-weight: 700;
-  color: #19bde7;
+  color: var(--color-primary);
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
   white-space: nowrap;
   letter-spacing: 0.04em;
@@ -1343,4 +1342,71 @@ button {
 .generate-btn:disabled {
   cursor: not-allowed;
   opacity: 0.55;
+}
+
+/* Unified editor control panel; actions are outside the tab panels. */
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 12px;
+  padding: 12px;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-canvas-soft-2);
+}
+
+.editor-tablist {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-md);
+}
+
+.editor-tablist button {
+  min-height: 36px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-body);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.editor-tablist button[aria-selected="true"] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.editor-tablist button:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.editor-control-panel[hidden] {
+  display: none;
+}
+
+.editor-control-footer {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-hairline);
+}
+
+.editor-control-footer .generated-actions {
+  margin-top: 8px;
+}
+
+.editor-control-footer button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media (max-width: 767px) {
+  .controls {
+    margin: 8px;
+    padding: 10px;
+  }
 }

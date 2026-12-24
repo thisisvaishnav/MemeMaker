@@ -113,9 +113,9 @@ describe("editor template selection", () => {
     await mount("?template=2");
     await act(async () => images.at(-1)?.onload?.());
     await act(async () => container.querySelector<HTMLButtonElement>(".generate-btn")?.click());
-    expect(container.querySelector(".download-btn")).not.toBeNull();
+    expect(container.querySelector<HTMLButtonElement>(".download-btn")?.disabled).toBe(false);
     await act(async () => container.querySelector<HTMLButtonElement>('button.template[title="Epic Handshake"]')?.click());
-    expect(container.querySelector(".download-btn")).toBeNull();
+    expect(container.querySelector<HTMLButtonElement>(".download-btn")?.disabled).toBe(true);
   });
 
   it("explains a failed image load and keeps export disabled", async () => {
@@ -132,5 +132,37 @@ describe("editor template selection", () => {
     const current = images.at(-1)!;
     await act(async () => { current.onload?.(); old.onload?.(); });
     expect(drawImage.mock.calls.at(-1)?.[0]).toBe(current);
+  });
+});
+
+
+describe("editor control tabs", () => {
+  it("starts on Text, preserves added text layers across tabs, and keeps export controls visible", async () => {
+    await mount("?template=2");
+    const tab = (name: string) => Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(button => button.textContent === name)!;
+    const panel = (name: string) => container.querySelector<HTMLElement>(`#editor-panel-${name.toLowerCase()}`)!;
+    expect(tab("Text").getAttribute("aria-selected")).toBe("true");
+    expect(panel("Text").hidden).toBe(false);
+    expect(panel("Media").hidden).toBe(true);
+    await act(async () => container.querySelector<HTMLButtonElement>(".add-text-btn")?.click());
+    expect(container.querySelectorAll(".extra-layer")).toHaveLength(1);
+    await act(async () => tab("Style").click());
+    expect(panel("Text").hidden).toBe(true);
+    expect(panel("Style").hidden).toBe(false);
+    expect(container.querySelector<HTMLButtonElement>(".download-btn")?.disabled).toBe(true);
+    await act(async () => tab("Media").click());
+    expect(panel("Media").hidden).toBe(false);
+    await act(async () => tab("Text").click());
+    expect(panel("Text").hidden).toBe(false);
+    expect(container.querySelectorAll(".extra-layer")).toHaveLength(1);
+  });
+
+  it("switches tabs with arrow keys and moves keyboard focus", async () => {
+    await mount("?template=2");
+    const first = container.querySelector<HTMLButtonElement>("#editor-tab-text")!;
+    await act(async () => first.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+    const second = container.querySelector<HTMLButtonElement>("#editor-tab-style")!;
+    expect(second.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(second);
   });
 });
