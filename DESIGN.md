@@ -367,7 +367,7 @@ The comprehensive template discovery hub:
 
 ### 4.3 Studio Editor (`/edit` — `src/pages/edit.astro` & `src/components/MemeMaker.tsx`)
 
-The core editing environment featuring a responsive 2-column layout:
+The core editing environment features a responsive 2-column layout: the canvas on the left, a rounded control panel on the right (below on mobile). Text is the default tab (captions and extra layers), Style contains font size and options, and Media holds upload/search/template picking. Tabs preserve edits and support arrow keys, Home and End. Generate, Reset, Download and Share remain in the footer across all tabs.
 
 1. **2D Canvas Rendering Engine**:
    - Canvas logic size is `clamp(1000, natural image width, 1600)` px, with aspect ratio preserved; the buffer is only reallocated when the source dimensions change.
@@ -377,7 +377,7 @@ The core editing environment featuring a responsive 2-column layout:
 2. **Rich Typography & Styling Controls**:
    - Font catalogue from `AVAILABLE_MEME_FONTS`: Impact, Plain Black (Slim), Arial Black, Anton, Bebas Neue, Montserrat, Oswald, Comic Sans, Times New Roman, JetBrains Mono. (No Pacifico, Roboto or Open Sans.)
    - Real-time font size slider (range 20px to 100px) plus per-box font resize via drag handles.
-   - Per-box text colour, drag, rotate (±4° snap to 0/90/180/270), and width resize.
+   - Per-box text colour, drag, rotate (±4° snap to 0/90/180/270), and width resize. Active handles and controls use the shared primary yellow token; passive hover has no blue outline.
 3. **Template Picker & Alias Matching**:
    - Thumbnail grid of the 20 CDN templates with a debounced (150 ms) search field; selecting one resets per-box overrides.
    - Robust alias mapping (`TEMPLATE_ALIAS_MAP`) resolving friendly names (e.g., `distracted-boyfriend`, `change-my-mind`, `buff-doge`, `anakin-and-padme`, `harold`) to numeric template IDs; unknown ids resolve against the active catalog before falling back to template 1. A catalog template’s resolved image URL is persisted and restored; late catalog or image decode callbacks cannot replace a newer selection.
@@ -479,9 +479,9 @@ sequenceDiagram
 
 The codebase enforces quality via an automated Vitest test suite and static build validation:
 
-- **Unit Tests (`tests/`)** — 10 files, 102 tests:
+- **Unit Tests (`tests/`)** — 10 files, 104 tests:
   - `templateBoxes.test.ts`: Box coordinates/bounds, drag clamping, handle placement, font scaling (no double-scale), rotation snapping, and preview/export size parity across viewports.
-  - `editorSelection.test.ts`: Mounted editor coverage for invalid IDs, catalog URL persistence and restoration, out-of-order callbacks, image readiness, immediate PNG export and failure handling.
+  - `editorSelection.test.ts`: Mounted editor coverage for invalid IDs, catalog URL persistence and restoration, out-of-order callbacks, image readiness, immediate PNG export, failure handling, editor tab state and keyboard navigation.
   - `memeMaker.test.ts`: Template names, alias resolution (including `doge` → 8 and `harold` → 20), and the uppercase-on-canvas rule.
   - `adminTemplates.test.ts`: Fallback templates, DB fetch, admin save preserving rotation/width/font ratio, and the font catalogue.
   - `performanceTdd.test.ts`: Template cache + invalidation, sessionStorage persistence, search matching, pagination, and lazy session detection.
@@ -491,6 +491,6 @@ The codebase enforces quality via an automated Vitest test suite and static buil
   - `templateCache.test.ts`: Layout generation determinism and corruption recovery.
   - `sitemap.test.ts`: Comprehensive static route verification in the generated sitemap.
 - **Build Verification**:
-  - `npm test`: Runs the Vitest suite (102 tests across 10 files).
+  - `npm test`: Runs the Vitest suite (104 tests across 10 files).
   - `npm run build`: Executes `astro build` (`output: 'server'` + Vercel function bundle).
   - `graphify update .`: Synchronizes the project's architectural knowledge graph.

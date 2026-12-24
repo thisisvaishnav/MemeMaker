@@ -11,7 +11,7 @@
 | Version | 1.x (pre-monetisation) |
 | Doc status | Current as of 2026-12-01 |
 | Source of truth | This repo. Related docs: `README.md`, `DESIGN.md` (design tokens), `DEPLOYMENT.md` (DNS runbook), `docs/testing/performance-optimization.tdd.md` (TDD evidence) |
-| Scale | 35 files under `src/`, 10 test files, 102 tests (verified `npm test`) |
+| Scale | 35 files under `src/`, 10 test files, 104 tests (verified `npm test`) |
 
 ---
 
@@ -61,7 +61,7 @@ Each journey is written as **steps → done when**. IDs are stable for referenci
 2. Chooses one of the 20 floating template cards, or a card in "🔥 Trending Memes".
 3. Client persists the chosen template (`localStorage` + IndexedDB) and navigates to `/edit?template=<id>`.
 4. Editor loads the bundled or catalog image, persists the resolved URL, and renders the declared text boxes as draggable overlays. A late catalog response or earlier image decode cannot replace a newer selection.
-5. User types captions into the labelled inputs (`TextInput` rows); the canvas redraws.
+5. User types captions in the default Text tab; Style contains font size/watermark options and Media contains template selection/upload. Switching tabs preserves the editing state and selecting media returns to Text.
 6. Once the selected image is decoded, **Generate** becomes available. Clicking it composes and exports the PNG immediately; the user can then download or share it. A failed image load shows an error instead of exporting the previous canvas.
 
 **Done when:** a PNG matching the on-screen composition is saved, with no watermark when the watermark
@@ -160,6 +160,7 @@ Priorities: **P0** = must never break, **P1** = expected, **P2** = nice to have.
 | FR-3.13 | State survives navigation: pending image/template restored from storage on mount | P1 |
 | FR-3.14 | Pointer handling is rAF-throttled and uses pointer capture so touch drag doesn't scroll the page | P1 |
 | FR-3.15 | Unknown numeric or alias links use the first bundled template unless the active catalog resolves them; catalog image URLs and titles restore on reload; late selection or image loads are ignored | P0 |
+| FR-3.16 | Unified Text/Style/Media control panel, keyboard-operable tabs, persistent Generate/Download/Share footer, and primary yellow controls (no blue hover outline over the image) | P1 |
 
 ### 4.4 Auth (header + modal)
 | ID | Requirement | Priority |
@@ -302,7 +303,7 @@ Astro 7 (output: 'server', @astrojs/vercel adapter)  ──▶  Vercel  ──�
 | Privacy | Uploaded images never leave the device unless the user explicitly saves to cloud. No analytics library receives image data. |
 | Security | Strict CSP, HSTS (2 y, preload), `X-Frame-Options: DENY`, `nosniff`, restrictive `Permissions-Policy` — all in `vercel.json`. Any new third-party origin (fonts, CDN, analytics) **must** be added to the CSP or it will be silently blocked. |
 | Security | All admin writes are gated by RLS, not by client checks. |
-| Accessibility | Image loading and errors announce via status/alert; Generate is disabled until ready. Drag handles are real buttons with `title`; inputs have labels; tabs use `role=tab`; `prefers-reduced-motion` disables card tilt. |
+| Accessibility | Image loading and errors announce via status/alert; Generate is disabled until ready. Editor tabs expose roles, selected state, keyboard arrows/Home/End and visible focus; download/share are disabled until a PNG is generated. Drag handles are real buttons with `title`; inputs have labels; tabs use `role=tab`; `prefers-reduced-motion` disables card tilt. |
 | SEO | Canonical URLs, OG/Twitter tags, `WebApplication` JSON-LD, `FAQPage` JSON-LD, `robots`+sitemap. |
 | i18n | Out of scope; English only. |
 | Browser support | Evergreen Chromium/Firefox/Safari; graceful degradation when IndexedDB is unavailable (localStorage fallback) or `navigator.share` is missing. |
@@ -468,7 +469,7 @@ script and API calls become same-origin.
 ## 11. Quality Gates
 
 ```bash
-npm test          # vitest, jsdom + fake-indexeddb — 102 tests / 10 files, must stay green
+npm test          # vitest, jsdom + fake-indexeddb — 104 tests / 10 files, must stay green
 npm run build     # astro build + type check, must be clean
 astro dev --background   # local dev; manage with astro dev stop|status|logs
 graphify update .        # refresh the knowledge graph after code changes
@@ -481,7 +482,7 @@ Test → responsibility map:
 |---|---|
 | `tests/templateBoxes.test.ts` | box geometry, clamping, handle placement, font scaling, rotation snapping, per-viewport parity |
 | `tests/memeMaker.test.ts` | 20 template names, alias map bounds, uppercase-on-canvas rule |
-| `tests/editorSelection.test.ts` | mounted editor: unknown links, actual database URL persistence and restoration, latest selection and image decode win; loading/error export gating, immediate PNG, cached image restoration |
+| `tests/editorSelection.test.ts` | mounted editor: unknown links, actual database URL persistence and restoration, latest selection and image decode win; loading/error export gating, immediate PNG, cached image restoration; editor tab state, pinned export controls and keyboard navigation |
 | `tests/templatesDb` (via `adminTemplates.test.ts`) | fallbacks, fetch, admin save preserving rotation/width/font ratio, font catalogue, deterministic invalid-credentials mock |
 | `tests/performanceTdd.test.ts` | cache + invalidation, sessionStorage persistence, search, pagination, lazy session detection |
 | `tests/imageStore.test.ts` | dual-write storage, quota recovery, custom template CRUD + userId filter, no stale revival |
@@ -504,7 +505,7 @@ ships with a pure-function test in `templateBoxes.ts` rather than a DOM test. Ke
 2. Decide the fate of "Private"/"Anonymously" and the AI banner: implement or remove (§10.6).
 3. Persist custom templates to `public.custom_templates` for cross-device sync (the table and RLS exist).
 4. Consolidate sitemap generation to a single source (§10.8).
-**Done:** Editor template handoff and out-of-order image-load regressions (#16) are covered by mounted-component tests. Clerk origins plus `frame-src`/`worker-src` are allowlisted in the CSP, so sign-in works in
+**Done:** Unified editor tabs (#12) and theme-aligned template selection highlights (#2). Editor template handoff and out-of-order image-load regressions (#16) are covered by mounted-component tests. Clerk origins plus `frame-src`/`worker-src` are allowlisted in the CSP, so sign-in works in
 production (§10.10).
 
 **Candidate (P2)**

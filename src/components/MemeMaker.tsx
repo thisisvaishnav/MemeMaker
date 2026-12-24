@@ -85,6 +85,8 @@ type TransformState =
     };
 
 const DEFAULT_IMAGE = "/templates/cdn/1.webp";
+const EDITOR_TABS = ["Text", "Style", "Media"] as const;
+type EditorTab = typeof EDITOR_TABS[number];
 
 const DO_SPACES_BASE_URL =
   "https://mememaker-templates.nyc3.cdn.digitaloceanspaces.com";
@@ -257,6 +259,7 @@ export default function MemeMaker() {
   const [generated, setGenerated] = useState<string | null>(null);
   const [showOptions, setShowOptions] = useState(false);
 
+  const [controlTab, setControlTab] = useState<EditorTab>("Text");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
@@ -606,6 +609,7 @@ export default function MemeMaker() {
         setSelectedTemplateId(null);
         setImage(reader.result);
         setTemplateTitle(file.name.replace(/\.[^/.]+$/, "") || "Custom Upload");
+        setControlTab("Text");
         saveImage(reader.result);
         clearTemplateUrl();
         setGenerated(null);
@@ -697,6 +701,7 @@ export default function MemeMaker() {
   const reset = () => {
     ++selectionRevisionRef.current;
     setSelectedTemplateId(1);
+    setControlTab("Text");
     setBoxPositions({});
     setBoxRotations({});
     setBoxWidths({});
@@ -1425,37 +1430,10 @@ export default function MemeMaker() {
               onChange={handleUpload}
             />
 
-            {generated && (
-              <div className="generated-actions">
-                <button ref={downloadBtnRef} className="download-btn" onClick={downloadMeme}>
-                  Download
-                </button>
-
-                <button className="share-btn" onClick={shareMeme}>
-                  Share
-                </button>
-              </div>
-            )}
           </div>
 
           {/* CONTROLS */}
           <aside className="controls">
-            <div className="control-top">
-              <button
-                onClick={triggerUpload}
-                className="upload-btn"
-              >
-                Upload new template
-              </button>
-
-              <input
-                className="template-search"
-                placeholder="Search templates (e.g. harold, drake)..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-
             {/* ADMIN BAR (Visible if Admin logged in) */}
             {isAdmin && selectedTemplateId && (
               <div className="admin-editor-bar">
@@ -1476,88 +1454,34 @@ export default function MemeMaker() {
               </div>
             )}
 
-            <div className="template-title">
-              <span>{templateTitle}</span>
-
-              <div className="template-tabs">
+            <div className="editor-tablist" role="tablist" aria-label="Editor controls">
+              {EDITOR_TABS.map((tab, index) => (
                 <button
+                  key={tab}
                   type="button"
-                  onClick={() => {
-                    window.location.href = "/templates";
+                  role="tab"
+                  id={`editor-tab-${tab.toLowerCase()}`}
+                  aria-controls={`editor-panel-${tab.toLowerCase()}`}
+                  aria-selected={controlTab === tab}
+                  tabIndex={controlTab === tab ? 0 : -1}
+                  onClick={() => setControlTab(tab)}
+                  onKeyDown={(event) => {
+                    const next = event.key === "ArrowRight" ? (index + 1) % EDITOR_TABS.length
+                      : event.key === "ArrowLeft" ? (index + EDITOR_TABS.length - 1) % EDITOR_TABS.length
+                      : event.key === "Home" ? 0
+                      : event.key === "End" ? EDITOR_TABS.length - 1 : null;
+                    if (next === null) return;
+                    event.preventDefault();
+                    const nextTab = EDITOR_TABS[next];
+                    setControlTab(nextTab);
+                    document.getElementById(`editor-tab-${nextTab.toLowerCase()}`)?.focus();
                   }}
                 >
-                  Templates →
+                  {tab}
                 </button>
-              </div>
+              ))}
             </div>
-
-            {/* TEMPLATES */}
-            <div className="template-list">
-              <button
-                className="blank-template"
-                onClick={() => {
-                  ++selectionRevisionRef.current;
-                  setSelectedTemplateId(null);
-                  setBoxPositions({});
-                  setBoxRotations({});
-                  setBoxWidths({});
-                  setBoxFontSizes({});
-                  setBoxTexts({});
-                  setTopText("");
-                  setBottomText("");
-                  setGenerated(null);
-                  setImage(DEFAULT_IMAGE);
-                  setTemplateTitle("Blank Template");
-                  saveImage(DEFAULT_IMAGE);
-                  clearTemplateUrl();
-                }}
-              >
-                Blank
-              </button>
-
-              {(dbTemplates.length > 0
-                ? dbTemplates
-                : templates.map((t) => ({
-                    id: t.id,
-                    name: TEMPLATE_NAMES[t.id] || `Template ${t.id}`,
-                    image_url: t.full,
-                  }))
-              )
-                .filter((item) => matchesSearch(item.id))
-                .map((template) => (
-                  <button
-                    className="template"
-                    key={template.id}
-                    title={template.name}
-                    onClick={() => {
-                      ++selectionRevisionRef.current;
-                      setSelectedTemplateId(template.id);
-                      setBoxPositions({});
-                      setBoxRotations({});
-                      setBoxWidths({});
-                      setBoxFontSizes({});
-                      setBoxTexts({});
-                      setTopText("");
-                      setBottomText("");
-                      setGenerated(null);
-                      setImage(template.image_url);
-                      setTemplateTitle(template.name);
-                      saveTemplateUrl(template.image_url);
-                      saveImage(template.image_url);
-                    }}
-                  >
-                    <img
-                      src={template.image_url}
-                      alt={template.name}
-                      loading="lazy"
-                      decoding="async"
-                      width="50"
-                      height="50"
-                    />
-                  </button>
-                ))}
-            </div>
-
+            <section className="editor-control-panel" id="editor-panel-text" role="tabpanel" aria-labelledby="editor-tab-text" hidden={controlTab !== "Text"}>
             {/* TEXT INPUTS */}
             <div className="template-text-boxes">
               {activeBoxes.map((box, index) => {
@@ -1602,22 +1526,6 @@ export default function MemeMaker() {
             </div>
 
 
-            {/* FONT CONTROLS */}
-            <div className="font-controls">
-              <label>
-                Font size
-                <input
-                  type="range"
-                  min="20"
-                  max="100"
-                  value={fontSize}
-                  onChange={(e) => setFontSize(Number(e.target.value))}
-                />
-              </label>
-
-              <span>{fontSize}px</span>
-            </div>
-
             {/* EXTRA LAYERS */}
             {layers.map((layer) => (
               <div className="extra-layer" key={layer.id}>
@@ -1659,6 +1567,49 @@ export default function MemeMaker() {
               </div>
             ))}
 
+            {/* MOBILE COLLAPSE */}
+            <button
+              className="options-toggle"
+              onClick={() => setShowOptions(!showOptions)}
+            >
+              Advanced Options {showOptions ? "▲" : "▼"}
+            </button>
+
+            {showOptions && (
+              <div className="advanced-options">
+                <button type="button" onClick={() => addTextLayer(false)}>+ Add Bold White</button>
+                <button type="button" onClick={() => addTextLayer(true)}>+ Add Slim Black</button>
+              </div>
+            )}
+
+            {/* DESKTOP ADD TEXT */}
+            <div className="add-text-btn-group">
+              <button className="add-text-btn" type="button" onClick={() => addTextLayer(false)} title="Add classic bold white meme text">
+                + Add Bold White Text
+              </button>
+              <button className="add-text-btn add-plain-btn" type="button" onClick={() => addTextLayer(true)} title="Add modern slim black text">
+                + Add Slim Black Text
+              </button>
+            </div>
+
+            </section>
+            <section className="editor-control-panel" id="editor-panel-style" role="tabpanel" aria-labelledby="editor-tab-style" hidden={controlTab !== "Style"}>
+            {/* FONT CONTROLS */}
+            <div className="font-controls">
+              <label>
+                Font size
+                <input
+                  type="range"
+                  min="20"
+                  max="100"
+                  value={fontSize}
+                  onChange={(e) => setFontSize(Number(e.target.value))}
+                />
+              </label>
+
+              <span>{fontSize}px</span>
+            </div>
+
             {/* OPTIONS */}
             <div className="options">
               <label>
@@ -1689,31 +1640,110 @@ export default function MemeMaker() {
               </label>
             </div>
 
-            {/* MOBILE COLLAPSE */}
-            <button
-              className="options-toggle"
-              onClick={() => setShowOptions(!showOptions)}
-            >
-              Advanced Options {showOptions ? "▲" : "▼"}
-            </button>
-
-            {showOptions && (
-              <div className="advanced-options">
-                <button type="button" onClick={() => addTextLayer(false)}>+ Add Bold White</button>
-                <button type="button" onClick={() => addTextLayer(true)}>+ Add Slim Black</button>
-              </div>
-            )}
-
-            {/* DESKTOP ADD TEXT */}
-            <div className="add-text-btn-group">
-              <button className="add-text-btn" type="button" onClick={() => addTextLayer(false)} title="Add classic bold white meme text">
-                + Add Bold White Text
+            </section>
+            <section className="editor-control-panel" id="editor-panel-media" role="tabpanel" aria-labelledby="editor-tab-media" hidden={controlTab !== "Media"}>
+            <div className="control-top">
+              <button
+                onClick={triggerUpload}
+                className="upload-btn"
+              >
+                Upload new template
               </button>
-              <button className="add-text-btn add-plain-btn" type="button" onClick={() => addTextLayer(true)} title="Add modern slim black text">
-                + Add Slim Black Text
-              </button>
+
+              <input
+                className="template-search"
+                placeholder="Search templates (e.g. harold, drake)..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
             </div>
 
+            <div className="template-title">
+              <span>{templateTitle}</span>
+
+              <div className="template-tabs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.location.href = "/templates";
+                  }}
+                >
+                  Templates →
+                </button>
+              </div>
+            </div>
+
+            {/* TEMPLATES */}
+            <div className="template-list">
+              <button
+                className="blank-template"
+                onClick={() => {
+                  ++selectionRevisionRef.current;
+                  setSelectedTemplateId(null);
+                  setBoxPositions({});
+                  setBoxRotations({});
+                  setBoxWidths({});
+                  setBoxFontSizes({});
+                  setBoxTexts({});
+                  setTopText("");
+                  setBottomText("");
+                  setGenerated(null);
+                  setImage(DEFAULT_IMAGE);
+                  setTemplateTitle("Blank Template");
+                  setControlTab("Text");
+                  saveImage(DEFAULT_IMAGE);
+                  clearTemplateUrl();
+                }}
+              >
+                Blank
+              </button>
+
+              {(dbTemplates.length > 0
+                ? dbTemplates
+                : templates.map((t) => ({
+                    id: t.id,
+                    name: TEMPLATE_NAMES[t.id] || `Template ${t.id}`,
+                    image_url: t.full,
+                  }))
+              )
+                .filter((item) => matchesSearch(item.id))
+                .map((template) => (
+                  <button
+                    className="template"
+                    key={template.id}
+                    title={template.name}
+                    onClick={() => {
+                      ++selectionRevisionRef.current;
+                      setSelectedTemplateId(template.id);
+                      setBoxPositions({});
+                      setBoxRotations({});
+                      setBoxWidths({});
+                      setBoxFontSizes({});
+                      setBoxTexts({});
+                      setTopText("");
+                      setBottomText("");
+                      setGenerated(null);
+                      setImage(template.image_url);
+                      setTemplateTitle(template.name);
+                      setControlTab("Text");
+                      saveTemplateUrl(template.image_url);
+                      saveImage(template.image_url);
+                    }}
+                  >
+                    <img
+                      src={template.image_url}
+                      alt={template.name}
+                      loading="lazy"
+                      decoding="async"
+                      width="50"
+                      height="50"
+                    />
+                  </button>
+                ))}
+            </div>
+
+            </section>
+            <div className="editor-control-footer">
             {/* ACTIONS */}
             <div className="main-actions">
               <button className="generate-btn" onClick={generateMeme} disabled={!imageReady}>
@@ -1723,6 +1753,16 @@ export default function MemeMaker() {
               <button className="reset-btn" onClick={reset}>
                 Reset
               </button>
+            </div>
+
+              <div className="generated-actions">
+                <button ref={downloadBtnRef} className="download-btn" onClick={downloadMeme} disabled={!generated}>
+                  Download
+                </button>
+                <button className="share-btn" onClick={shareMeme} disabled={!generated}>
+                  Share
+                </button>
+              </div>
             </div>
           </aside>
         </section>
@@ -1781,6 +1821,7 @@ export default function MemeMaker() {
                   setGenerated(null);
                   setImage(template.image_url);
                   setTemplateTitle(template.name);
+                  setControlTab("Text");
                   saveTemplateUrl(template.image_url);
                   saveImage(template.image_url);
                   window.scrollTo({ top: 0, behavior: "smooth" });
