@@ -383,7 +383,7 @@ The core editing environment featuring a responsive 2-column layout:
    - Robust alias mapping (`TEMPLATE_ALIAS_MAP`) resolving friendly names (e.g., `distracted-boyfriend`, `change-my-mind`, `buff-doge`, `anakin-and-padme`, `harold`) to numeric template IDs; unknown ids resolve against the active catalog before falling back to template 1. A catalog template’s resolved image URL is persisted and restored; late catalog or image decode callbacks cannot replace a newer selection.
 4. **AI** — not implemented. The editor's "MemeMaker AI" banner is static marketing copy and there is no caption generator or model call.
 5. **Export & Sharing Pipeline**:
-   - `Generate` composes the image into a **PNG** data URL (`canvas.toDataURL("image/png")`); JPEG and WebP export are not implemented.
+   - `Generate` is disabled until the current image decodes and composes a **PNG** synchronously (`canvas.toDataURL("image/png")`). Inline status/error text explains failed loads and exports; JPEG and WebP export are not implemented.
    - `Download` saves that data URL as `mememaker-meme.png` via a temporary anchor.
    - `Share` uses the Web Share API with the PNG file when `navigator.canShare({ files })` allows it; otherwise it copies the text "My Meme created with MemeMaker" to the clipboard.
    - Optional watermark stamps "MemeMaker" bottom-left on the exported canvas only.
@@ -479,9 +479,9 @@ sequenceDiagram
 
 The codebase enforces quality via an automated Vitest test suite and static build validation:
 
-- **Unit Tests (`tests/`)** — 10 files, 98 tests:
+- **Unit Tests (`tests/`)** — 10 files, 102 tests:
   - `templateBoxes.test.ts`: Box coordinates/bounds, drag clamping, handle placement, font scaling (no double-scale), rotation snapping, and preview/export size parity across viewports.
-  - `editorSelection.test.ts`: Mounted editor coverage for invalid IDs, catalog URL persistence and restoration, and out-of-order callbacks.
+  - `editorSelection.test.ts`: Mounted editor coverage for invalid IDs, catalog URL persistence and restoration, out-of-order callbacks, image readiness, immediate PNG export and failure handling.
   - `memeMaker.test.ts`: Template names, alias resolution (including `doge` → 8 and `harold` → 20), and the uppercase-on-canvas rule.
   - `adminTemplates.test.ts`: Fallback templates, DB fetch, admin save preserving rotation/width/font ratio, and the font catalogue.
   - `performanceTdd.test.ts`: Template cache + invalidation, sessionStorage persistence, search matching, pagination, and lazy session detection.
@@ -491,6 +491,6 @@ The codebase enforces quality via an automated Vitest test suite and static buil
   - `templateCache.test.ts`: Layout generation determinism and corruption recovery.
   - `sitemap.test.ts`: Comprehensive static route verification in the generated sitemap.
 - **Build Verification**:
-  - `npm test`: Runs the Vitest suite (98 tests across 10 files).
+  - `npm test`: Runs the Vitest suite (102 tests across 10 files).
   - `npm run build`: Executes `astro build` (`output: 'server'` + Vercel function bundle).
   - `graphify update .`: Synchronizes the project's architectural knowledge graph.

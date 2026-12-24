@@ -222,6 +222,11 @@ export default function MemeMaker() {
 
   const [selectedTemplateId, setSelectedTemplateId] = useState<number | null>(1);
   const [image, setImage] = useState(DEFAULT_IMAGE);
+  const [imageStatus, setImageStatus] = useState<{ src: string; state: "loading" | "ready" | "error" }>({
+    src: DEFAULT_IMAGE, state: "loading",
+  });
+  const [exportError, setExportError] = useState<string | null>(null);
+  const imageReady = imageStatus.src === image && imageStatus.state === "ready";
   const [templateTitle, setTemplateTitle] = useState(TEMPLATE_NAMES[1]);
   const [topText, setTopText] = useState("");
   const [bottomText, setBottomText] = useState("");
@@ -446,9 +451,11 @@ export default function MemeMaker() {
     // Fast synchronous path: reuse already decoded image without re-allocation
     if (loadedImageRef.current && loadedImageRef.current.src === image) {
       renderOnImage(loadedImageRef.current.img);
+      if (!imageReady) setImageStatus({ src: image, state: "ready" });
       return;
     }
 
+    setImageStatus({ src: image, state: "loading" });
     const img = new Image();
     const isDataOrBlob = image.startsWith("data:") || image.startsWith("blob:");
     const isLocal = image.startsWith("/") || (typeof window !== "undefined" && image.startsWith(window.location.origin));
@@ -460,15 +467,13 @@ export default function MemeMaker() {
       if (revision !== drawRevisionRef.current) return;
       loadedImageRef.current = { src: image, img };
       renderOnImage(img);
+      setImageStatus({ src: image, state: "ready" });
     };
 
-    img.onerror = (e) => {
+    img.onerror = () => {
       if (revision !== drawRevisionRef.current) return;
-      console.error("Failed to load image in MemeMaker canvas:", e);
-      if (img.crossOrigin) {
-        img.removeAttribute("crossorigin");
-        img.src = image;
-      }
+      // Retrying without CORS could taint the canvas and prevent PNG export.
+      setImageStatus({ src: image, state: "error" });
     };
 
     img.src = image;
@@ -568,6 +573,7 @@ export default function MemeMaker() {
   // Only redraw canvas background when image source or watermark changes
   // Text layers are rendered via hardware-accelerated DOM overlay during editing
   useEffect(() => {
+    setExportError(null);
     drawMeme();
     return () => { ++drawRevisionRef.current; };
   }, [image, watermark]);
@@ -609,29 +615,36 @@ export default function MemeMaker() {
   };
 
   const generateMeme = () => {
-    drawMeme(true);
+    const canvas = canvasRef.current;
+    if (!canvas || !imageReady || loadedImageRef.current?.src !== image) return;
 
-    setTimeout(() => {
-      const canvas = canvasRef.current;
-
-      if (!canvas) return;
-
-      const output = canvas.toDataURL("image/png");
-      setGenerated(output);
+    setExportError(null);
+    setShowHint(false);
+    const selection = selectionRevisionRef.current;
+    try {
+      // The image is already decoded: compose and export in the same task.
+      drawMeme(true);
+      setGenerated(canvas.toDataURL("image/png"));
+    } catch {
+      setGenerated(null);
+      setExportError("Couldn’t export this image. Choose another template or upload an image.");
+      return;
+    } finally {
       drawMeme(false);
+    }
 
-      // Wait for React to re-render and paint the Download button, then measure it
-      setTimeout(() => {
-        if (downloadBtnRef.current) {
-          const rect = downloadBtnRef.current.getBoundingClientRect();
-          setHintPos({
-            x: rect.left + rect.width / 2,
-            y: rect.top + rect.height / 2,
-          });
-          setShowHint(true);
-        }
-      }, 150);
-    }, 100);
+    // Wait only for the Download button to paint, never for the canvas export.
+    setTimeout(() => {
+      if (selection !== selectionRevisionRef.current) return;
+      if (downloadBtnRef.current) {
+        const rect = downloadBtnRef.current.getBoundingClientRect();
+        setHintPos({
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+        });
+        setShowHint(true);
+      }
+    }, 150);
   };
 
 
@@ -1393,6 +1406,17 @@ export default function MemeMaker() {
               </div>
             </div>
 
+            {!imageReady && (
+              imageStatus.src === image && imageStatus.state === "error" ? (
+                <p className="image-load-status" role="alert">
+                  We couldn’t load this template for editing. Try another template or upload an image.
+                </p>
+              ) : (
+                <p className="image-load-status" role="status">Loading template…</p>
+              )
+            )}
+            {exportError && <p className="image-load-status" role="alert">{exportError}</p>}
+
             <input
               ref={fileInputRef}
               type="file"
@@ -1692,7 +1716,7 @@ export default function MemeMaker() {
 
             {/* ACTIONS */}
             <div className="main-actions">
-              <button className="generate-btn" onClick={generateMeme}>
+              <button className="generate-btn" onClick={generateMeme} disabled={!imageReady}>
                 Generate
               </button>
 

@@ -91,13 +91,46 @@ describe("editor template selection", () => {
     expect(images.at(-1)?.src).toBe("/templates/cdn/4.webp");
   });
 
+  it("cannot generate a PNG while the selected template is still loading", async () => {
+    await mount("?template=2");
+    const generate = container.querySelector<HTMLButtonElement>(".generate-btn")!;
+    expect(generate.disabled).toBe(true);
+    await act(async () => images.at(-1)?.onload?.());
+    expect(generate.disabled).toBe(false);
+    await act(async () => container.querySelector<HTMLButtonElement>('button.template[title="Epic Handshake"]')?.click());
+    expect(generate.disabled).toBe(true);
+  });
+
+  it("re-enables export when returning to a still-cached decoded image", async () => {
+    await mount("?template=2");
+    await act(async () => images.at(-1)?.onload?.());
+    await act(async () => container.querySelector<HTMLButtonElement>('button.template[title="Epic Handshake"]')?.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('button.template[title="Left Exit 12 - Car Swerving"]')?.click());
+    expect(container.querySelector<HTMLButtonElement>(".generate-btn")?.disabled).toBe(false);
+  });
+
+  it("generates from the loaded image immediately and clears old output on a new choice", async () => {
+    await mount("?template=2");
+    await act(async () => images.at(-1)?.onload?.());
+    await act(async () => container.querySelector<HTMLButtonElement>(".generate-btn")?.click());
+    expect(container.querySelector(".download-btn")).not.toBeNull();
+    await act(async () => container.querySelector<HTMLButtonElement>('button.template[title="Epic Handshake"]')?.click());
+    expect(container.querySelector(".download-btn")).toBeNull();
+  });
+
+  it("explains a failed image load and keeps export disabled", async () => {
+    await mount("?template=2");
+    await act(async () => images.at(-1)?.onerror?.());
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load");
+    expect(container.querySelector<HTMLButtonElement>(".generate-btn")?.disabled).toBe(true);
+  });
+
   it("ignores an earlier image decoding after the new selection renders", async () => {
     await mount("?template=2");
     const old = images.find(i => i.src === "/templates/cdn/2.webp")!;
     await act(async () => container.querySelector<HTMLButtonElement>('button.template[title="Epic Handshake"]')?.click());
     const current = images.at(-1)!;
-    current.onload?.();
-    old.onload?.();
+    await act(async () => { current.onload?.(); old.onload?.(); });
     expect(drawImage.mock.calls.at(-1)?.[0]).toBe(current);
   });
 });

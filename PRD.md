@@ -11,7 +11,7 @@
 | Version | 1.x (pre-monetisation) |
 | Doc status | Current as of 2026-12-01 |
 | Source of truth | This repo. Related docs: `README.md`, `DESIGN.md` (design tokens), `DEPLOYMENT.md` (DNS runbook), `docs/testing/performance-optimization.tdd.md` (TDD evidence) |
-| Scale | 35 files under `src/`, 10 test files, 98 tests (verified `npm test`) |
+| Scale | 35 files under `src/`, 10 test files, 102 tests (verified `npm test`) |
 
 ---
 
@@ -62,7 +62,7 @@ Each journey is written as **steps → done when**. IDs are stable for referenci
 3. Client persists the chosen template (`localStorage` + IndexedDB) and navigates to `/edit?template=<id>`.
 4. Editor loads the bundled or catalog image, persists the resolved URL, and renders the declared text boxes as draggable overlays. A late catalog response or earlier image decode cannot replace a newer selection.
 5. User types captions into the labelled inputs (`TextInput` rows); the canvas redraws.
-6. User clicks **Generate**, then downloads the PNG (or shares it).
+6. Once the selected image is decoded, **Generate** becomes available. Clicking it composes and exports the PNG immediately; the user can then download or share it. A failed image load shows an error instead of exporting the previous canvas.
 
 **Done when:** a PNG matching the on-screen composition is saved, with no watermark when the watermark
 checkbox is off. *(This is the journey the whole test suite protects.)*
@@ -152,7 +152,7 @@ Priorities: **P0** = must never break, **P1** = expected, **P2** = nice to have.
 | FR-3.5 | Global font size slider (20–100 px) and global text colour apply to classic text | P1 |
 | FR-3.6 | Classic text is uppercased on canvas; slimming style keeps the user's casing | P1 |
 | FR-3.7 | Multi-line text: explicit `\n` breaks, plus word-wrap when a `maxWidthRatio`/custom width exists | P1 |
-| FR-3.8 | **Generate** produces a PNG data URL of the fully composed image, then restores the preview state | P0 |
+| FR-3.8 | **Generate** is enabled only when the current image is decoded; it synchronously produces a PNG of that image and the composed text, then restores the preview. Load or export errors are shown inline | P0 |
 | FR-3.9 | Download saves `mememaker-meme.png`; Share uses Web Share API with file, else copies text to clipboard | P1 |
 | FR-3.10 | Optional watermark renders "MemeMaker" bottom-left on the exported canvas only | P1 |
 | FR-3.11 | Upload inside the editor enforces MIME allow-list and a 20 MB cap | P0 |
@@ -302,7 +302,7 @@ Astro 7 (output: 'server', @astrojs/vercel adapter)  ──▶  Vercel  ──�
 | Privacy | Uploaded images never leave the device unless the user explicitly saves to cloud. No analytics library receives image data. |
 | Security | Strict CSP, HSTS (2 y, preload), `X-Frame-Options: DENY`, `nosniff`, restrictive `Permissions-Policy` — all in `vercel.json`. Any new third-party origin (fonts, CDN, analytics) **must** be added to the CSP or it will be silently blocked. |
 | Security | All admin writes are gated by RLS, not by client checks. |
-| Accessibility | Drag handles are real buttons with `title`; inputs have labels; tabs use `role=tab`; `prefers-reduced-motion` disables card tilt. |
+| Accessibility | Image loading and errors announce via status/alert; Generate is disabled until ready. Drag handles are real buttons with `title`; inputs have labels; tabs use `role=tab`; `prefers-reduced-motion` disables card tilt. |
 | SEO | Canonical URLs, OG/Twitter tags, `WebApplication` JSON-LD, `FAQPage` JSON-LD, `robots`+sitemap. |
 | i18n | Out of scope; English only. |
 | Browser support | Evergreen Chromium/Firefox/Safari; graceful degradation when IndexedDB is unavailable (localStorage fallback) or `navigator.share` is missing. |
@@ -348,8 +348,9 @@ in `templateBoxes.ts`.
 ### 9.3 Rendering pipeline (must-keep contract)
 1. `drawMeme(includeLayers=false)` paints **image + watermark only** during editing; text is a DOM overlay
    (hardware-accelerated, crisp at any zoom).
-2. `generateMeme()` calls `drawMeme(true)` → waits 100 ms → `canvas.toDataURL("image/png")` → stores in
-   `generated` → calls `drawMeme(false)` to restore the preview → shows the download hint.
+2. `generateMeme()` requires a decoded current image, calls `drawMeme(true)` → synchronously exports
+   `canvas.toDataURL("image/png")` → stores in `generated` → calls `drawMeme(false)` to restore the preview.
+   Only the download hint is delayed; failed cross-origin loads are not retried without CORS.
 3. Because text is drawn only into the export, **anything visible on screen but not drawn in
    `drawMeme(true)` will be missing from the PNG** — this is the most common regression class here.
 
@@ -467,7 +468,7 @@ script and API calls become same-origin.
 ## 11. Quality Gates
 
 ```bash
-npm test          # vitest, jsdom + fake-indexeddb — 98 tests / 10 files, must stay green
+npm test          # vitest, jsdom + fake-indexeddb — 102 tests / 10 files, must stay green
 npm run build     # astro build + type check, must be clean
 astro dev --background   # local dev; manage with astro dev stop|status|logs
 graphify update .        # refresh the knowledge graph after code changes
@@ -480,7 +481,7 @@ Test → responsibility map:
 |---|---|
 | `tests/templateBoxes.test.ts` | box geometry, clamping, handle placement, font scaling, rotation snapping, per-viewport parity |
 | `tests/memeMaker.test.ts` | 20 template names, alias map bounds, uppercase-on-canvas rule |
-| `tests/editorSelection.test.ts` | mounted editor: unknown links, actual database URL persistence and restoration, latest selection and image decode win |
+| `tests/editorSelection.test.ts` | mounted editor: unknown links, actual database URL persistence and restoration, latest selection and image decode win; loading/error export gating, immediate PNG, cached image restoration |
 | `tests/templatesDb` (via `adminTemplates.test.ts`) | fallbacks, fetch, admin save preserving rotation/width/font ratio, font catalogue, deterministic invalid-credentials mock |
 | `tests/performanceTdd.test.ts` | cache + invalidation, sessionStorage persistence, search, pagination, lazy session detection |
 | `tests/imageStore.test.ts` | dual-write storage, quota recovery, custom template CRUD + userId filter, no stale revival |

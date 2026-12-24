@@ -1330,3 +1330,17 @@ button {
   from { opacity: 0; transform: translate(-50%, 0) scale(0.7); }
   to   { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
+
+
+/* A selected template must finish decoding before a PNG can be generated. */
+.image-load-status {
+  margin: 8px 0 0;
+  color: #ddd;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.generate-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
