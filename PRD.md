@@ -11,7 +11,7 @@
 | Version | 1.x (pre-monetisation) |
 | Doc status | Current as of 2026-12-01 |
 | Source of truth | This repo. Related docs: `README.md`, `DESIGN.md` (design tokens), `DEPLOYMENT.md` (DNS runbook), `docs/testing/performance-optimization.tdd.md` (TDD evidence) |
-| Scale | 35 files under `src/`, 9 test files, 93 tests (verified `npm test`) |
+| Scale | 35 files under `src/`, 10 test files, 98 tests (verified `npm test`) |
 
 ---
 
@@ -60,7 +60,7 @@ Each journey is written as **steps → done when**. IDs are stable for referenci
 1. User lands on `/`.
 2. Chooses one of the 20 floating template cards, or a card in "🔥 Trending Memes".
 3. Client persists the chosen template (`localStorage` + IndexedDB) and navigates to `/edit?template=<id>`.
-4. Editor loads the template, renders its declared text boxes as draggable overlays with ghost placeholders.
+4. Editor loads the bundled or catalog image, persists the resolved URL, and renders the declared text boxes as draggable overlays. A late catalog response or earlier image decode cannot replace a newer selection.
 5. User types captions into the labelled inputs (`TextInput` rows); the canvas redraws.
 6. User clicks **Generate**, then downloads the PNG (or shares it).
 
@@ -159,6 +159,7 @@ Priorities: **P0** = must never break, **P1** = expected, **P2** = nice to have.
 | FR-3.12 | Template picker in the editor (20 thumbnails + search) swaps the base image and resets zone overrides | P1 |
 | FR-3.13 | State survives navigation: pending image/template restored from storage on mount | P1 |
 | FR-3.14 | Pointer handling is rAF-throttled and uses pointer capture so touch drag doesn't scroll the page | P1 |
+| FR-3.15 | Unknown numeric or alias links use the first bundled template unless the active catalog resolves them; catalog image URLs and titles restore on reload; late selection or image loads are ignored | P0 |
 
 ### 4.4 Auth (header + modal)
 | ID | Requirement | Priority |
@@ -406,7 +407,7 @@ editor both read it. `isPlain` (or an Inter font family) switches to slim black 
 ### 10.5 Template identity is by numeric id
 1–20 are fixed (`/templates/cdn/<id>.webp`). `TEMPLATE_ALIAS_MAP` maps friendly slugs → ids and is
 regression-tested (`doge` → 8, `harold` → 20). New templates start at 21+; never renumber existing ones
-or saved links and cached layouts break.
+or saved links and cached layouts break. Only IDs 1–20 have a bundled CDN path; other IDs resolve through the catalog. Persist the resolved image URL, not a guessed file path.
 
 ### 10.6 Presentational / unfinished surfaces
 - **"Private" and "Create Anonymously" checkboxes** in the editor store state but have no effect — there is
@@ -466,7 +467,7 @@ script and API calls become same-origin.
 ## 11. Quality Gates
 
 ```bash
-npm test          # vitest, jsdom + fake-indexeddb — 93 tests / 9 files, must stay green
+npm test          # vitest, jsdom + fake-indexeddb — 98 tests / 10 files, must stay green
 npm run build     # astro build + type check, must be clean
 astro dev --background   # local dev; manage with astro dev stop|status|logs
 graphify update .        # refresh the knowledge graph after code changes
@@ -479,7 +480,8 @@ Test → responsibility map:
 |---|---|
 | `tests/templateBoxes.test.ts` | box geometry, clamping, handle placement, font scaling, rotation snapping, per-viewport parity |
 | `tests/memeMaker.test.ts` | 20 template names, alias map bounds, uppercase-on-canvas rule |
-| `tests/templatesDb` (via `adminTemplates.test.ts`) | fallbacks, fetch, admin save preserving rotation/width/font ratio, font catalogue |
+| `tests/editorSelection.test.ts` | mounted editor: unknown links, actual database URL persistence and restoration, latest selection and image decode win |
+| `tests/templatesDb` (via `adminTemplates.test.ts`) | fallbacks, fetch, admin save preserving rotation/width/font ratio, font catalogue, deterministic invalid-credentials mock |
 | `tests/performanceTdd.test.ts` | cache + invalidation, sessionStorage persistence, search, pagination, lazy session detection |
 | `tests/imageStore.test.ts` | dual-write storage, quota recovery, custom template CRUD + userId filter, no stale revival |
 | `tests/auth.test.ts` | legacy Supabase OAuth helpers (redirect cleaning, query/hash parsing, error messages) + admin session cookie read/serialize/round-trip/reject |
@@ -501,7 +503,7 @@ ships with a pure-function test in `templateBoxes.ts` rather than a DOM test. Ke
 2. Decide the fate of "Private"/"Anonymously" and the AI banner: implement or remove (§10.6).
 3. Persist custom templates to `public.custom_templates` for cross-device sync (the table and RLS exist).
 4. Consolidate sitemap generation to a single source (§10.8).
-**Done:** Clerk origins plus `frame-src`/`worker-src` are allowlisted in the CSP, so sign-in works in
+**Done:** Editor template handoff and out-of-order image-load regressions (#16) are covered by mounted-component tests. Clerk origins plus `frame-src`/`worker-src` are allowlisted in the CSP, so sign-in works in
 production (§10.10).
 
 **Candidate (P2)**

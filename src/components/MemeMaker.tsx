@@ -210,6 +210,8 @@ export default function MemeMaker() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const loadedImageRef = useRef<{ src: string; img: HTMLImageElement } | null>(null);
   const rafIdRef = useRef<number | null>(null);
+  const selectionRevisionRef = useRef(0);
+  const drawRevisionRef = useRef(0);
   const pointerEventRef = useRef<{ clientX: number; clientY: number } | null>(null);
   const pendingDragCoordsRef = useRef<{
     id: string | number;
@@ -278,6 +280,7 @@ export default function MemeMaker() {
   }));
 
   const drawMeme = (includeLayers = false) => {
+    const revision = ++drawRevisionRef.current;
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -454,11 +457,13 @@ export default function MemeMaker() {
     }
 
     img.onload = () => {
+      if (revision !== drawRevisionRef.current) return;
       loadedImageRef.current = { src: image, img };
       renderOnImage(img);
     };
 
     img.onerror = (e) => {
+      if (revision !== drawRevisionRef.current) return;
       console.error("Failed to load image in MemeMaker canvas:", e);
       if (img.crossOrigin) {
         img.removeAttribute("crossorigin");
@@ -474,98 +479,97 @@ export default function MemeMaker() {
     const templateId = urlParams.get("template");
     const customId = urlParams.get("custom");
     const isUpload = urlParams.get("upload");
+    const initialRevision = selectionRevisionRef.current;
+    let active = true;
+    const canApply = () => active && selectionRevisionRef.current === initialRevision;
 
+    const catalog = fetchTemplates();
+    catalog.then((tpls) => {
+      if (active) setDbTemplates(tpls);
+    });
+    const applyTemplate = (id: number, url: string, title: string) => {
+      if (!canApply()) return;
+      setSelectedTemplateId(id);
+      setImage(url);
+      setTemplateTitle(title);
+      void saveTemplateUrl(url);
+      void saveImage(url);
+    };
+    const applyCustom = (url: string, title: string) => {
+      if (!canApply()) return;
+      setSelectedTemplateId(null);
+      setImage(url);
+      setTemplateTitle(title);
+    };
+
+    let uploadTimer: ReturnType<typeof setTimeout> | undefined;
     if (isUpload) {
-      setTimeout(() => {
-        fileInputRef.current?.click();
-      }, 150);
+      uploadTimer = setTimeout(() => fileInputRef.current?.click(), 150);
     }
 
     if (customId) {
-      getCustomTemplateById(customId).then((tpl) => {
-        if (tpl) {
-          setSelectedTemplateId(null);
-          setImage(tpl.dataUrl);
-          setTemplateTitle(tpl.name || "Custom Template");
-          saveImage(tpl.dataUrl);
-          clearTemplateUrl();
-        } else {
-          loadImage().then((pending) => {
-            if (pending) {
-              setSelectedTemplateId(null);
-              setImage(pending);
-              setTemplateTitle("Custom Template");
-              saveImage(pending);
-              clearTemplateUrl();
-            }
-          });
-        }
+      getCustomTemplateById(customId).then(async (tpl) => {
+        const url = tpl?.dataUrl ?? await loadImage();
+        if (!url || !canApply()) return;
+        applyCustom(url, tpl?.name || "Custom Template");
+        void saveImage(url);
+        void clearTemplateUrl();
       });
       window.history.replaceState({}, "", "/edit");
     } else if (templateId) {
-      const aliasId = TEMPLATE_ALIAS_MAP[templateId.toLowerCase()];
-      const parsedNum = parseInt(templateId, 10);
-      const resolvedId = aliasId ?? (!isNaN(parsedNum) && parsedNum > 0 ? parsedNum : 1);
-      const fullImageUrl = `/templates/cdn/${resolvedId}.webp`;
-      setSelectedTemplateId(resolvedId);
-      setImage(fullImageUrl);
-      setTemplateTitle(TEMPLATE_NAMES[resolvedId] || `Template ${resolvedId}`);
-      saveTemplateUrl(fullImageUrl);
-      saveImage(fullImageUrl);
+      const normalized = templateId.toLowerCase();
+      const id = TEMPLATE_ALIAS_MAP[normalized] ??
+        (/^[1-9]\d*$/.test(normalized) ? Number(normalized) : null);
+      // Only bundled IDs have a corresponding static image.
+      if (id !== null && Object.hasOwn(TEMPLATE_NAMES, id)) {
+        applyTemplate(id, `/templates/cdn/${id}.webp`, TEMPLATE_NAMES[id]);
+      }
+      catalog.then((tpls) => {
+        const matched = tpls.find((t) => t.id === id || t.slug === normalized);
+        if (matched) {
+          applyTemplate(matched.id, matched.image_url, matched.name);
+        } else if (id === null || !Object.hasOwn(TEMPLATE_NAMES, id)) {
+          applyTemplate(1, DEFAULT_IMAGE, TEMPLATE_NAMES[1]);
+        }
+      });
       window.history.replaceState({}, "", "/edit");
     } else {
-      // Restore persisted template/image across page changes
-      loadImage().then((pendingImage) => {
-        if (pendingImage && (pendingImage.startsWith("data:") || pendingImage.startsWith("blob:"))) {
-          setSelectedTemplateId(null);
-          setImage(pendingImage);
-          setTemplateTitle("Custom Template");
-          return;
-        }
-        loadTemplateUrl().then((pendingTemplate) => {
-          if (pendingTemplate) {
-            setImage(pendingTemplate);
-            const match = pendingTemplate.match(/\/templates\/cdn\/(\d+)\.webp/);
-            if (match) {
-              const id = parseInt(match[1], 10);
-              setSelectedTemplateId(id);
-              setTemplateTitle(TEMPLATE_NAMES[id] || `Template ${id}`);
-            }
-          } else if (pendingImage) {
-            setSelectedTemplateId(null);
-            setImage(pendingImage);
-            setTemplateTitle("Custom Template");
+      // A catalog URL may itself be a data URL. The saved template identity
+      // takes precedence only if it agrees with the saved image.
+      Promise.all([loadImage(), loadTemplateUrl()]).then(async ([pendingImage, pendingTemplate]) => {
+        if (!canApply()) return;
+        if (pendingTemplate && (!pendingImage || pendingImage === pendingTemplate)) {
+          const match = pendingTemplate.match(/^\/templates\/cdn\/(\d+)\.webp$/);
+          const id = match ? Number(match[1]) : null;
+          if (id !== null && Object.hasOwn(TEMPLATE_NAMES, id)) {
+            applyTemplate(id, pendingTemplate, TEMPLATE_NAMES[id]);
+          } else {
+            applyCustom(pendingTemplate, "Template");
           }
-        });
+          const tpls = await catalog;
+          const matched = tpls.find((t) => t.image_url === pendingTemplate);
+          if (matched) applyTemplate(matched.id, matched.image_url, matched.name);
+        } else if (pendingImage) {
+          applyCustom(pendingImage, "Custom Template");
+        }
       });
     }
 
     getAdminSession().then((session) => {
-      setIsAdmin(Boolean(session));
+      if (active) setIsAdmin(Boolean(session));
     });
 
-    fetchTemplates().then((tpls) => {
-      if (tpls && tpls.length > 0) {
-        setDbTemplates(tpls);
-        if (templateId) {
-          const aliasId = TEMPLATE_ALIAS_MAP[templateId.toLowerCase()];
-          const parsedNum = parseInt(templateId, 10);
-          const targetId = aliasId ?? (!isNaN(parsedNum) ? parsedNum : null);
-          const matched = tpls.find((t) => t.id === targetId || t.slug === templateId);
-          if (matched) {
-            setSelectedTemplateId(matched.id);
-            setImage(matched.image_url);
-            setTemplateTitle(matched.name);
-          }
-        }
-      }
-    });
+    return () => {
+      active = false;
+      if (uploadTimer !== undefined) clearTimeout(uploadTimer);
+    };
   }, []);
 
   // Only redraw canvas background when image source or watermark changes
   // Text layers are rendered via hardware-accelerated DOM overlay during editing
   useEffect(() => {
     drawMeme();
+    return () => { ++drawRevisionRef.current; };
   }, [image, watermark]);
 
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -589,9 +593,10 @@ export default function MemeMaker() {
       return;
     }
 
+    const revision = ++selectionRevisionRef.current;
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === "string") {
+      if (revision === selectionRevisionRef.current && typeof reader.result === "string") {
         setSelectedTemplateId(null);
         setImage(reader.result);
         setTemplateTitle(file.name.replace(/\.[^/.]+$/, "") || "Custom Upload");
@@ -677,6 +682,7 @@ export default function MemeMaker() {
   };
 
   const reset = () => {
+    ++selectionRevisionRef.current;
     setSelectedTemplateId(1);
     setBoxPositions({});
     setBoxRotations({});
@@ -1466,6 +1472,7 @@ export default function MemeMaker() {
               <button
                 className="blank-template"
                 onClick={() => {
+                  ++selectionRevisionRef.current;
                   setSelectedTemplateId(null);
                   setBoxPositions({});
                   setBoxRotations({});
@@ -1474,6 +1481,7 @@ export default function MemeMaker() {
                   setBoxTexts({});
                   setTopText("");
                   setBottomText("");
+                  setGenerated(null);
                   setImage(DEFAULT_IMAGE);
                   setTemplateTitle("Blank Template");
                   saveImage(DEFAULT_IMAGE);
@@ -1498,6 +1506,7 @@ export default function MemeMaker() {
                     key={template.id}
                     title={template.name}
                     onClick={() => {
+                      ++selectionRevisionRef.current;
                       setSelectedTemplateId(template.id);
                       setBoxPositions({});
                       setBoxRotations({});
@@ -1506,6 +1515,7 @@ export default function MemeMaker() {
                       setBoxTexts({});
                       setTopText("");
                       setBottomText("");
+                      setGenerated(null);
                       setImage(template.image_url);
                       setTemplateTitle(template.name);
                       saveTemplateUrl(template.image_url);
@@ -1735,6 +1745,7 @@ export default function MemeMaker() {
                 className="featured-card"
                 key={template.id}
                 onClick={() => {
+                  ++selectionRevisionRef.current;
                   setSelectedTemplateId(template.id);
                   setBoxPositions({});
                   setBoxRotations({});
@@ -1743,6 +1754,7 @@ export default function MemeMaker() {
                   setBoxTexts({});
                   setTopText("");
                   setBottomText("");
+                  setGenerated(null);
                   setImage(template.image_url);
                   setTemplateTitle(template.name);
                   saveTemplateUrl(template.image_url);
