@@ -103,7 +103,7 @@ All persistence is client-side unless noted. Keys:
 | Key | Layer | Purpose |
 | --- | --- | --- |
 | `pending-meme-image` | localStorage → sessionStorage → IndexedDB `images` | image the editor is about to open |
-| `pending-template-url` | same | selected `/templates/cdn/<id>.webp` |
+| `pending-template-url` | same | selected bundled or resolved catalog image URL |
 | `mememaker_custom_templates` | localStorage (mirror of IndexedDB `custom_templates`) | user uploads |
 | `mememaker_template_overrides` | localStorage | offline/admin template edits |
 | `mememaker_db_templates_cache` | sessionStorage + memory (5 min) | template list cache |
@@ -133,7 +133,7 @@ All commands are run from the root of the project, from a terminal:
 | `npm install`             | Installs dependencies                            |
 | `npm run dev`             | Starts local dev server at `localhost:4321`      |
 | `npm run build`           | Build your production site to `./dist/`          |
-| `npm test`                | Runs the Vitest suite (9 files, 93 tests)        |
+| `npm test`                | Runs the Vitest suite (10 files, 98 tests)        |
 | `npm run preview`         | Preview your build locally, before deploying     |
 | `npm run graphify`        | Rebuilds Graphify codebase knowledge graph       |
 | `npm run graphify:export` | Exports interactive graph HTML                   |

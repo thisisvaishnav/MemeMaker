@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   FALLBACK_TEMPLATES,
   fetchTemplates,
@@ -32,9 +32,18 @@ describe("Admin & Database Templates (lib/templatesDb.ts & lib/adminAuth.ts)", (
   });
 
   it("adminSignIn returns clean error on bad credentials without crashing", async () => {
-    const res = await adminSignIn("invalid@admin.test", "badpassword123");
-    expect(res.success).toBe(false);
-    expect(res.error).toBeDefined();
+    const { supabase } = await import("../src/lib/supabase");
+    const signIn = vi.spyOn(supabase.auth, "signInWithPassword").mockResolvedValue({
+      data: { user: null, session: null },
+      error: new Error("Invalid login credentials") as Awaited<ReturnType<typeof supabase.auth.signInWithPassword>>["error"],
+    });
+    try {
+      const res = await adminSignIn("invalid@admin.test", "badpassword123");
+      expect(res.success).toBe(false);
+      expect(res.error).toBe("Invalid login credentials");
+    } finally {
+      signIn.mockRestore();
+    }
   });
 
   it("adminSignOut cleanly removes session flag", async () => {
